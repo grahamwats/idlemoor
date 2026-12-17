@@ -53,7 +53,7 @@
 
   function boot() {
     G.buildWorld();
-    G.addBossSpawns(); G.addHuntTiers(); G.addQuestGivers();
+    G.addBossSpawns(); G.addHuntTiers(); G.addQuestGivers(); G.addLoreSites();
     const save = G.load();
     setTimeout(() => { for (const r of G.ROUTES) if (r.path === undefined) r.path = G.seaPath(G.DOCKS[r.a].sea, G.DOCKS[r.b].sea); }, 1500);
     if (!save) G.newPlayer();
@@ -86,6 +86,7 @@
       G.msg('Idlemoor is in the middle of a big world: danger and resource tiers rise the further you travel. Start with the pines, copper and tin near town.');
     } else G.msg('Your progress has been loaded.');
     if (save && save.newSkills) G.msg('New skills have arrived: Ranged, Prayer, Magic, Runecraft, Construction, Agility, Herblore, Thieving, Crafting, Fletching, Slayer, Hunter, Firemaking, Farming and Sailing! A starter kit is waiting in your bank. Board boats at any dock ⚓.', 'lvl');
+    if (save && save.loreSkills) G.msg('Three new skills have arrived: Channelling 🔮, Excavation 🏺 and Tinkering ⚙️! Look for glimmers and dig sites outside every town, and a tinker\'s bench inside. A trowel is waiting in your bank.', 'lvl');
     if (save && save.movedWorld) G.msg('The world has grown! You arrive in Idlemoor with your levels, items and bank intact. Open the map (M) to explore.', 'lvl');
 
     // offline progress

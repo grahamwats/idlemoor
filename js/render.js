@@ -1015,6 +1015,53 @@
         }
         break;
       }
+      case 'glimmer': {   // Channelling: a knot of drifting light, hanging over a ring of pale stones
+        const d = G.GLIMMERS[o.type], cx = sx + 16, dep = o.depleted, n = parseInt(d.c.slice(1), 16), rgb = `${n >> 16},${(n >> 8) & 255},${n & 255}`;
+        const bob = Math.sin(now / 600 + o.seed * 9) * 2, cy = sy + 12 + bob;
+        sprite(ctx, P => { for (let k = 0; k < 5; k++) { const a = k * 1.256 + o.seed * 3; P.ell(cx + Math.cos(a) * 10, sy + 26 + Math.sin(a) * 3.2, 2.6, 1.7, '#9a968c', false); } });
+        ell(ctx, cx, sy + 26, 9, 2.6, 'rgba(0,0,0,0.18)');
+        if (dep) { glow(ctx, cx, cy + 4, 7, rgb, 0.18); circ(ctx, cx, cy + 4, 1.4, `rgba(${rgb},0.5)`); break; }
+        glow(ctx, cx, cy, 21, rgb, 0.5);
+        circ(ctx, cx, cy, 7, `rgba(${rgb},0.9)`); circ(ctx, cx - 1.5, cy - 1.8, 3, 'rgba(255,255,255,0.9)');
+        for (let k = 0; k < 6; k++) {   // motes circling the core
+          const a = now / (700 + k * 90) + k * 1.05 + o.seed * 7, r = 7 + (k % 3) * 2.5;
+          circ(ctx, cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.55 - (k % 2) * 2, 1 + (k % 2) * 0.5, `rgba(${rgb},0.95)`);
+        }
+        break;
+      }
+      case 'dig': {   // Excavation: a staked-out trench with a spoil heap and a marker flag
+        const d = G.DIGSITES[o.type], dep = o.depleted, soil = d.soil;
+        sprite(ctx, P => {
+          P.ell(sx + 16, sy + 21, 14, 7, shade(soil, 0.15), false);
+          P.ell(sx + 16, sy + 21, 9.5, 4.5, dep ? shade(soil, 0.05) : shade(soil, -0.4), false);
+          P.ell(sx + 27, sy + 15, 5, 3.6, shade(soil, 0.25));
+          for (const [x, y] of [[3, 15], [29, 25], [3, 27]]) P.rect(sx + x - 1, sy + y - 7, 2, 8, '#8a6a42');
+          P.line(sx + 7, sy + 2, sx + 7, sy + 16, '#5a3d22', 1.2);
+          P.poly([sx + 7.5, sy + 2, sx + 14, sy + 4.5, sx + 7.5, sy + 7], dep ? '#8a8a8a' : ['#d84a2a', '#3a8ad8', '#e8c14a'][d.tier % 3]);
+        });
+        ctx.strokeStyle = 'rgba(240,230,200,0.75)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(sx + 3, sy + 9); ctx.lineTo(sx + 29, sy + 19); ctx.lineTo(sx + 3, sy + 21); ctx.stroke();
+        if (!dep) {   // something half-buried glints in the trench
+          const tw = 0.5 + 0.5 * Math.sin(now / 500 + o.seed * 11);
+          ell(ctx, sx + 15, sy + 21, 3, 1.6, shade(G.ITEMS[d.relics[0]].icon.c, -0.1));
+          circ(ctx, sx + 14, sy + 20.5, 0.9 + tw * 0.6, `rgba(255,250,220,${0.4 + tw * 0.5})`);
+        }
+        break;
+      }
+      case 'tinkerbench': sprite(ctx, P => {   // Tinkering: a bench with a vice, a big cog and a lamp
+        P.rect(sx + 3, sy + 15, 3.5, 13, '#4a3420'); P.rect(sx + 25.5, sy + 15, 3.5, 13, '#4a3420');
+        P.rect(sx + 1, sy + 11, 30, 5, '#6a4a2e', 1);
+        P.circ(sx + 22, sy + 6, 6, '#c8a050');
+        P.rect(sx + 4, sy + 6, 7, 5, '#6a6e74', 0.8);
+        P.line(sx + 13, sy + 11, sx + 13, sy + 3, '#3a3a3a', 1);
+        P.detail(() => {
+          planks(ctx, sx + 1, sy + 11, 30, 5, '#6a4a2e');
+          const a0 = now / 900;
+          for (let k = 0; k < 8; k++) { const a = a0 + k * PI / 4; line(ctx, sx + 22 + Math.cos(a) * 5, sy + 6 + Math.sin(a) * 5, sx + 22 + Math.cos(a) * 7.5, sy + 6 + Math.sin(a) * 7.5, '#a8803a', 2); }
+          circ(ctx, sx + 22, sy + 6, 2, '#8a6a2a');
+          glow(ctx, sx + 13, sy + 3, 6, '255,220,140', 0.5); circ(ctx, sx + 13, sy + 3, 1.6, '#ffe8a0');
+          for (const [x, c] of [[17, '#9aa4ad'], [27, '#c8a050']]) circ(ctx, sx + x, sy + 10, 1.2, c);
+        });
+      }); break;
       case 'hunt': drawHunt(ctx, o, sx, sy, now); break;
       case 'course': drawCourse(ctx, o, sx, sy, now); break;
       case 'altar': drawAltar(ctx, o, sx, sy, now); break;
@@ -1743,6 +1790,45 @@
       case 'shield':
         poly(ctx, [6, 6, 26, 6, 25, 18, 16, 28, 7, 18], dk); poly(ctx, [8, 8, 24, 8, 23, 17, 16, 25, 9, 17], c);
         line(ctx, 16, 8, 16, 25, lt, 1.5); break;
+      case 'mote': {
+        const n = parseInt(c.slice(1), 16), rgb = `${n >> 16},${(n >> 8) & 255},${n & 255}`;
+        glow(ctx, 16, 16, 15, rgb, 0.55);
+        for (const [x, y, r] of ic.c2 === 'charge' ? [[16, 16, 6]] : [[13, 17, 4.5], [20, 12, 3], [21, 21, 2.4]]) { circ(ctx, x, y, r, c); circ(ctx, x - r * 0.3, y - r * 0.35, r * 0.45, 'rgba(255,255,255,0.9)'); }
+        if (ic.c2 === 'charge') { poly(ctx, [17, 9, 12, 17, 16, 17, 14, 24, 21, 14, 17, 14], '#2a4a6a'); }
+        break;
+      }
+      case 'trowel':
+        line(ctx, 7, 27, 14, 19, '#7a5530', 3.2); line(ctx, 14, 19, 16, 17, '#5a5e64', 1.6);
+        poly(ctx, [15, 16, 24, 5, 28, 9, 17, 19], c); line(ctx, 17, 16, 25, 7, lt, 1); break;
+      case 'relic':
+        if (ic.c2) {   // still caked in soil
+          ell(ctx, 16, 18, 11, 9, ic.c2); ell(ctx, 13, 15, 5, 3.5, shade(ic.c2, 0.2));
+          ell(ctx, 19, 20, 4, 3, c); circ(ctx, 18, 19, 1.2, lt);
+          for (const [x, y] of [[9, 20], [22, 13], [14, 24]]) circ(ctx, x, y, 1.3, shade(ic.c2, -0.3));
+        } else {
+          poly(ctx, [10, 26, 22, 26, 25, 14, 21, 6, 11, 6, 7, 14], dk); poly(ctx, [11, 24, 21, 24, 23, 14, 20, 8, 12, 8, 9, 14], c);
+          line(ctx, 10, 14, 22, 14, dk, 1); line(ctx, 12, 19, 20, 19, lt, 1); ell(ctx, 14, 11, 2.5, 1.5, lt);
+        }
+        break;
+      case 'cog': case 'gizmo': {
+        const r = ic.shape === 'gizmo' ? 8 : 9, x0 = ic.shape === 'gizmo' ? 13 : 16, y0 = ic.shape === 'gizmo' ? 13 : 16;
+        const gc = ic.shape === 'gizmo' ? '#c8a050' : c;
+        for (let k = 0; k < 8; k++) { const a = k * PI / 4; line(ctx, x0 + Math.cos(a) * r * 0.7, y0 + Math.sin(a) * r * 0.7, x0 + Math.cos(a) * (r + 2.5), y0 + Math.sin(a) * (r + 2.5), shade(gc, -0.2), 3.4); }
+        circ(ctx, x0, y0, r, gc); circ(ctx, x0, y0, r * 0.45, shade(gc, -0.4)); ell(ctx, x0 - 2.5, y0 - 3, 3, 1.6, shade(gc, 0.35));
+        if (ic.c2 === 'old') for (const [x, y] of [[10, 20], [21, 11]]) circ(ctx, x, y, 1.8, '#6a8a5a');
+        if (ic.shape === 'gizmo') {
+          ctx.fillStyle = shade(c, -0.3); ctx.beginPath(); ctx.roundRect(15, 15, 14, 13, 2.5); ctx.fill();
+          ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(16, 16, 12, 11, 2); ctx.fill();
+          for (let k = 0; k < (ic.c2 || 1); k++) circ(ctx, 19 + k * 3, 21.5, 1.2, '#fff4c0');
+        }
+        break;
+      }
+      case 'strut':
+        for (const [y, r] of [[12, -0.35], [18, -0.35], [24, -0.35]]) { ctx.save(); ctx.translate(16, y); ctx.rotate(r); ctx.fillStyle = dk; ctx.fillRect(-11, -2, 22, 4); ctx.fillStyle = c; ctx.fillRect(-11, -2, 22, 2.8); ctx.fillStyle = '#6a6e74'; ctx.fillRect(-10, -1, 2, 2); ctx.fillRect(8, -1, 2, 2); ctx.restore(); }
+        break;
+      case 'lens':
+        ell(ctx, 16, 16, 10, 10, '#6a6e74'); ell(ctx, 16, 16, 8, 8, c); ell(ctx, 13, 13, 3.5, 2.5, 'rgba(255,255,255,0.75)');
+        line(ctx, 22, 22, 27, 27, '#5a3d22', 3); break;
       default:
         circ(ctx, 16, 16, 9, c);
     }

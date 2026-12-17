@@ -26,6 +26,14 @@
     document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => U.showTab(b.dataset.tab)));
     U.buildInv(); U.buildAuto(); U.buildSettings(); U.initTips();
 
+    $('#gear').addEventListener('contextmenu', e => {   // right-click worn gear or a belt tool: remove it, or look it up
+      const slot = e.target.closest('[data-eq]'), tb = e.target.closest('[data-belt]');
+      const id = slot ? G.player.equip[slot.dataset.eq] : tb ? tb.dataset.belt : null; if (!id) return;
+      e.preventDefault();
+      const nm = `<span class="itm">${esc(G.ITEMS[id].name)}</span>`;
+      U.showMenu(e.clientX, e.clientY, [slot ? { html: `Remove ${nm}`, manual: false, fn: () => G.unequip(slot.dataset.eq) } : { html: `Take ${nm} off toolbelt`, manual: false, fn: () => G.beltRemove(id) },
+        { html: `Examine ${nm}`, manual: false, fn: () => G.msg(U.itemExamine(id, 1)) }, { html: `📖 Wiki: ${nm}`, manual: false, fn: () => G.wiki.open(id) }]);
+    });
     $('#gear').addEventListener('click', e => {
       const slot = e.target.closest('[data-eq]'); if (slot) { G.unequip(slot.dataset.eq); return; }
       const tb = e.target.closest('[data-belt]'); if (tb) { G.beltRemove(tb.dataset.belt); return; }
@@ -131,8 +139,8 @@
   U.run = o => { if (o.manual !== false) U.manual(); o.fn(); };
 
   const VERB = { tree: 'Chop down', rock: 'Mine', bank: 'Bank', shop: 'Trade', furnace: 'Smelt', anvil: 'Smith', range: 'Cook', fire: 'Cook on',
-    workbench: 'Use', shrine: 'Pray at', stall: 'Steal from', hunt: 'Set trap at', course: 'Run', altar: 'Craft runes at', patch: 'Tend', dock: 'Sail from', npc: 'Talk to', lodestone: 'Teleport from', tradepost: 'Trade at' };
-  const STATION_NAME = { bank: 'Bank booth', shop: 'General store', furnace: 'Furnace', anvil: 'Anvil', range: 'Cooking range', fire: 'Fire', workbench: 'Workbench', shrine: 'Shrine' };
+    workbench: 'Use', shrine: 'Pray at', stall: 'Steal from', hunt: 'Set trap at', course: 'Run', altar: 'Craft runes at', patch: 'Tend', dock: 'Sail from', npc: 'Talk to', lodestone: 'Teleport from', tradepost: 'Trade at', glimmer: 'Channel', dig: 'Excavate', tinkerbench: 'Tinker at' };
+  const STATION_NAME = { bank: 'Bank booth', shop: 'General store', furnace: 'Furnace', anvil: 'Anvil', range: 'Cooking range', fire: 'Fire', workbench: 'Workbench', shrine: 'Shrine', tinkerbench: "Tinker's bench" };
   const objName = o => {
     switch (o.kind) {
       case 'tree': return G.TREES[o.type].name;
@@ -140,6 +148,8 @@
       case 'fish': return G.SPOTS[o.type].name;
       case 'stall': return G.STALLS[o.type].name;
       case 'hunt': return G.CREATURES[o.type].name;
+      case 'glimmer': return G.GLIMMERS[o.type].name;
+      case 'dig': return G.DIGSITES[o.type].name;
       case 'course': return G.COURSES[o.type].name;
       case 'altar': return G.RUNES[o.type].name.replace(' rune', '') + ' altar';
       case 'patch': return o.crop ? `${G.CROPS[o.crop].name} patch` : 'Farm patch';
@@ -159,6 +169,9 @@
       case 'fish': { const s = G.SPOTS[o.type]; return `Fish here with a ${G.TOOL_NAMES[s.tool]}: ${s.fish.map(f => `${G.FISH[f].name} (${G.FISH[f].lvl})`).join(', ')}.`; }
       case 'stall': { const d = G.STALLS[o.type]; return d.pick ? `A ${d.who} going about their business, purse at their belt. Pickpocket them with Thieving ${d.lvl}; they may catch you.` : `${d.name}. Requires Thieving ${d.lvl}. Guards may catch you.`; }
       case 'hunt': { const d = G.CREATURES[o.type]; return `${d.name}. Requires Hunter ${d.lvl} and a hunter's trap.`; }
+      case 'glimmer': { const d = G.GLIMMERS[o.type]; return o.depleted ? 'A faint shimmer where a glimmer was. It is gathering itself again.' : `${d.name}: drifting light you can draw motes from. Requires Channelling ${d.lvl}. ${d.xp} XP a harvest.`; }
+      case 'dig': { const d = G.DIGSITES[o.type]; return o.depleted ? 'This trench has been dug out for now.' : `${d.name}. Requires Excavation ${d.lvl} and a trowel. Relics here: ${d.relics.map(r => G.ITEMS[r].name.toLowerCase()).join(', ')}.`; }
+      case 'tinkerbench': return "A bench of vices, cogs and springs. Salvage parts, restore relics and build gizmos here (Tinkering and Excavation).";
       case 'course': { const d = G.COURSES[o.type]; return `${d.name}. Requires Agility ${d.lvl}. ${d.xp} XP per lap.`; }
       case 'altar': { const r = G.RECIPE_BY_ID['rc_' + o.type]; return `Turns aether shards into ${G.ITEMS[r.out].name.toLowerCase()}s. Requires Runecraft ${r.lvl}.`; }
       case 'patch': {
@@ -264,6 +277,7 @@
       const s = e.target.closest('.slot'); if (!s) return;
       const i = +s.dataset.i, x = G.player.inv[i]; if (!x) return;
       const it = G.ITEMS[x.id], nm = `<span class="itm">${esc(it.name)}</span>`, opts = [];
+      if (it.courier) opts.push({ html: `${G.player.courierOff ? 'Send' : 'Stop'} couriers ${nm}`, manual: false, fn: () => { G.player.courierOff = !G.player.courierOff; G.msg(G.player.courierOff ? 'Your courier wisps settle down. Gathered items stay in your pack.' : 'Your courier wisps perk up and will carry what you gather to the bank.'); } });
       if (G.canBelt(x.id) && !G.player.toolbelt.includes(x.id)) opts.push({ html: `Add ${nm} to toolbelt`, manual: false, fn: () => G.beltAdd(i) });
       if (it.box) {
         opts.push({ html: `Fill ${nm}`, manual: false, fn: () => G.boxFill(i) });
@@ -289,6 +303,7 @@
         opts.push({ html: `Drop ${nm}`, manual: false, fn: () => G.dropSlot(i) });
       }
       opts.push({ html: `Examine ${nm}`, manual: false, fn: () => G.msg(U.itemExamine(x.id, x.qty)) });
+      opts.push({ html: `📖 Wiki: ${nm}`, manual: false, fn: () => G.wiki.open(x.id) });
       U.showMenu(e.clientX, e.clientY, opts);
     });
   };
@@ -383,6 +398,8 @@
       else L(cur ? `Compared with your <b>${esc(cur.name)}</b>` : `Nothing in your ${SLOT_NAME[it.slot].toLowerCase()} slot now`, 'tt-dim');
     }
     if (it.outfit) L(G.outfitText(id));
+    if (it.gizmo) L(G.gizmoText(id));
+    if (it.courier) L(G.courierText());
     if (it.food) L(`Heals <b>${it.food}</b> HP`);
     if (it.potion) L('Drink for a temporary boost');
     if (it.tool && it.toolReq) L(`Gathering tool: usable at ${it.tool === 'axe' ? 'Woodcutting' : 'Mining'} ${it.toolReq}${G.lvl(it.tool === 'axe' ? 'woodcutting' : 'mining') >= it.toolReq ? '' : ' <span class="dn">✘</span>'}`);
@@ -472,7 +489,7 @@
     // things you can do (recipes at stations, on fires, with tools…)
     for (const r of G.RECIPES) if (r.skill === s) {
       const icon = r.out || Object.keys(r.inputs)[0];
-      const st = r.station ? ({ range: 'range or fire', furnace: 'furnace', anvil: 'anvil', workbench: 'workbench', shrine: 'shrine', altar: 'altar' }[r.station] || r.station) : 'anywhere';
+      const st = r.station ? ({ range: 'range or fire', furnace: 'furnace', anvil: 'anvil', workbench: 'workbench', shrine: 'shrine', altar: 'altar', tinkerbench: "tinker's bench" }[r.station] || r.station) : 'anywhere';
       add(r.lvl, { item: icon }, r.name, `${r.verb} · ${fmt(r.xp)} XP · ${Object.entries(r.inputs).map(([id, q]) => `${q}× ${it(id).name}`).join(', ')} · ${st}`, 'make');
     }
     // gear and tools that need this level
@@ -494,6 +511,9 @@
       firemaking: () => { for (const k in G.FIRE_LOGS) add(G.FIRE_LOGS[k][0], { item: k }, `Light ${it(k).name.toLowerCase()}`, `${G.FIRE_LOGS[k][1]} XP`, 'make'); },
       farming: () => { for (const k in G.CROPS) { const c = G.CROPS[k]; add(c.lvl, { item: k + '_seed' }, `Grow ${c.name.toLowerCase()}${c.herb ? ' (herb)' : ''}`, `${c.plantXp} XP to plant, ${c.harvestXp} XP per harvest`, 'gather'); } },
       thieving: () => { for (const k in G.STALLS) { const d = G.STALLS[k]; add(d.lvl, { item: d.loot[0][0] }, d.pick ? `Pickpocket a ${d.who}` : `Steal from the ${d.name.toLowerCase()}`, `${d.xp} XP · ${d.loot.map(l => it(l[0]).name).join(', ')}`, 'gather'); } },
+      channelling: () => { for (const k in G.GLIMMERS) { const d = G.GLIMMERS[k]; add(d.lvl, { item: d.mote }, `Channel ${d.name.toLowerCase()}s`, `${d.xp} XP a harvest · ${it(d.mote).name}`, 'gather'); } },
+      excavation: () => { for (const k in G.DIGSITES) { const d = G.DIGSITES[k]; add(d.lvl, { item: 'encrusted_' + d.relics[0] }, `Dig at a ${d.name.toLowerCase()}`, `${d.xp} XP · relics: ${d.relics.map(r => it(r).name).join(', ')}`, 'gather'); } },
+      tinkering: () => { for (const k of [1, 2, 3]) add(G.GIZMO_MARKS[k - 1].lvl, { item: 'gizmo_mining_' + k }, `Gizmos Mk ${'I'.repeat(k)}`, `+${Math.round(G.GIZMO_MARKS[k - 1].bonusXp * 100)}% XP in a skill (gathering gizmos also +${Math.round(G.GIZMO_MARKS[k - 1].speed * 100)}% success) while on your toolbelt`, 'perk'); },
       hunter: () => { for (const k in G.CREATURES) { const d = G.CREATURES[k]; add(d.lvl, { item: d.loot[0][0] }, `Trap at a ${d.name.toLowerCase()}`, `${d.xp} XP · ${d.loot.map(l => it(l[0]).name).join(', ')}`, 'gather'); } },
       agility: () => {
         for (const k in G.COURSES) { const d = G.COURSES[k]; add(d.lvl, { emoji: '🏃' }, `Run the ${d.name}`, `${d.xp} XP per lap`, 'gather'); }
@@ -844,7 +864,7 @@
         const id = s.dataset.id, nm = `<span class="itm">${esc(G.ITEMS[id].name)}</span>`, b = G.player.bank;
         const notes = G.noteOf(id) ? [10, Infinity].map(q => ({ html: `Withdraw-${q === Infinity ? 'All' : q} as note ${nm}`, manual: false, fn: () => G.withdraw(id, q, true) })) : [];
         U.showMenu(e.clientX, e.clientY, [1, 5, 10, Infinity].map(q => ({ html: `Withdraw-${q === Infinity ? 'All' : q} ${nm}`, manual: false, fn: () => G.withdraw(id, q) })).concat(notes)
-          .concat([{ html: `Examine ${nm}`, manual: false, fn: () => G.msg(U.itemExamine(id, b[id] || 0)) }]));
+          .concat([{ html: `Examine ${nm}`, manual: false, fn: () => G.msg(U.itemExamine(id, b[id] || 0)) }, { html: `📖 Wiki: ${nm}`, manual: false, fn: () => G.wiki.open(id) }]));
       };
     }
     body.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', String(U.bankQty === Infinity ? 'All' : U.bankQty) === b.dataset.q));
@@ -932,7 +952,7 @@
   U.openStation = obj => {
     U.mode = 'station';
     const kind = obj.kind === 'fire' ? 'range' : obj.kind;
-    const names = { furnace: 'Furnace — smelt bars & jewellery', anvil: 'Anvil — smith items', range: obj.kind === 'fire' ? 'Fire — cook food' : 'Cooking range', workbench: 'Workbench', shrine: 'Shrine' };
+    const names = { furnace: 'Furnace — smelt bars & jewellery', anvil: 'Anvil — smith items', range: obj.kind === 'fire' ? 'Fire — cook food' : 'Cooking range', workbench: 'Workbench', shrine: 'Shrine', tinkerbench: "Tinker's bench — salvage parts, restore relics, build gizmos" };
     if (kind === 'shrine') {
       const p = G.player;
       if (p.prayer < G.lvl('prayer')) { p.prayer = G.lvl('prayer'); G.dirty.prayer = true; G.msg('You pray at the shrine and recharge your prayer points.'); }
@@ -1108,17 +1128,18 @@
 
   // ------------------------------------------------------------ automation panel
   const TASKS = [
-    ['woodcutting', '🪓 Woodcutting'], ['mining', '⛏️ Mining'], ['fishing', '🎣 Fishing'], ['thieving', '🦝 Thieving'], ['hunter', '🪤 Hunter'], ['agility', '🏃 Agility'], ['sailing', '⛵ Sailing'],
+    ['woodcutting', '🪓 Woodcutting'], ['mining', '⛏️ Mining'], ['fishing', '🎣 Fishing'], ['thieving', '🦝 Thieving'], ['hunter', '🪤 Hunter'], ['agility', '🏃 Agility'], ['channelling', '🔮 Channelling'], ['excavation', '🏺 Excavation'], ['sailing', '⛵ Sailing'],
     ['combat', '⚔️ Combat'], ['firemaking', '🔥 Firemaking'], ['farming', '🌱 Farming'],
     ['cooking', '🍳 Cooking'], ['smithing', '🔨 Smithing'], ['crafting', '🧵 Crafting'], ['fletching', '🏹 Fletching'],
-    ['herblore', '🧪 Herblore'], ['construction', '🪚 Construction'], ['runecraft', '🌀 Runecraft'], ['prayer', '🙏 Prayer (shrine)'],
+    ['herblore', '🧪 Herblore'], ['construction', '🪚 Construction'], ['runecraft', '🌀 Runecraft'], ['couriers', '🔮 Courier wisps'], ['restoring', '🏺 Restoring relics'], ['tinkering', '⚙️ Tinkering'], ['prayer', '🙏 Prayer (shrine)'],
     ['quest', '📜 Quests'],
   ];
-  const GATHER_T = ['woodcutting', 'mining', 'fishing', 'thieving', 'hunter', 'agility'];
+  const GATHER_T = ['woodcutting', 'mining', 'fishing', 'thieving', 'hunter', 'agility', 'channelling', 'excavation'];
   const PROC = {
     cooking: r => r.station === 'range', smithing: r => r.skill === 'smithing',
     crafting: r => r.skill === 'crafting', fletching: r => r.skill === 'fletching', herblore: r => r.skill === 'herblore',
     construction: r => r.skill === 'construction', runecraft: r => r.skill === 'runecraft', prayer: r => r.skill === 'prayer',
+    couriers: r => r.skill === 'channelling', restoring: r => r.skill === 'excavation', tinkering: r => r.skill === 'tinkering',
   };
   U.buildAuto = () => {
     $('#auto').innerHTML = `
@@ -1193,6 +1214,8 @@
     });
     else if (type === 'thieving') opts = Object.entries(G.STALLS).sort((a, b) => a[1].lvl - b[1].lvl).map(([k, d]) => [k, `${d.pick ? 'Pickpocket: ' + d.name : d.name} (lvl ${d.lvl})${lock(d.lvl, 'thieving')}`]);
     else if (type === 'hunter') opts = Object.entries(G.CREATURES).map(([k, d]) => [k, `${d.name} (lvl ${d.lvl})${lock(d.lvl, 'hunter')}`]);
+    else if (type === 'channelling') opts = Object.entries(G.GLIMMERS).map(([k, d]) => [k, `${d.name} (lvl ${d.lvl})${lock(d.lvl, 'channelling')}`]);
+    else if (type === 'excavation') opts = Object.entries(G.DIGSITES).map(([k, d]) => [k, `${d.name} (lvl ${d.lvl})${lock(d.lvl, 'excavation')}`]);
     else if (type === 'agility') opts = Object.entries(G.COURSES).map(([k, d]) => [k, `${d.name} (lvl ${d.lvl})${lock(d.lvl, 'agility')}`]);
     else if (type === 'combat') opts = [['slayer', '💀 Slayer tasks (auto-assigned)']].concat(Object.entries(G.MONSTERS).sort((a, b) => a[1].lvl - b[1].lvl).map(([k, d]) => [k, `${d.boss ? '👑 ' : ''}${d.name} (level ${d.lvl})${d.aggressive ? ' ⚠' : ''}`]));
     else if (type === 'firemaking') opts = Object.entries(G.FIRE_LOGS).map(([k, [lv]]) => [k, `${G.ITEMS[k].name} (lvl ${lv})${lock(lv, 'firemaking')}`]);
@@ -1229,6 +1252,8 @@
         return { lvl: lv, skill: type, icon: 'raw_' + s2.fish[0], rows: s2.fish.map(f => `${G.FISH[f].name}: level ${G.FISH[f].lvl}, ${G.FISH[f].xp} XP`).concat([`Needs a ${G.TOOL_NAMES[s2.tool]}${s2.bait ? ' and ' + G.ITEMS[s2.bait].name.toLowerCase() : ''}`]), out: s2.fish.map(f => 'raw_' + f), where: nearestOf('fish', [id]) }; }
       case 'thieving': { const d = G.STALLS[id]; return { lvl: d.lvl, skill: type, icon: d.loot[0][0], rows: [`${d.xp} XP per ${d.pick ? 'pocket' : 'theft'}`, `Up to ${d.dmg} damage if caught`], out: d.loot.map(l => l[0]), where: nearestOf('stall', [id]), tag: d.pick ? 'Pickpocket' : 'Stall' }; }
       case 'hunter': { const d = G.CREATURES[id]; return { lvl: d.lvl, skill: type, icon: d.loot[0][0], rows: [`${d.xp} XP per catch`, 'Needs a hunter\'s trap'], out: d.loot.map(l => l[0]), where: nearestOf('hunt', [id]) }; }
+      case 'channelling': { const d = G.GLIMMERS[id]; return { lvl: d.lvl, skill: type, icon: d.mote, rows: [`${d.xp} XP a harvest`, 'Motes stack, so it never needs to bank', 'No tool needed'], out: [d.mote], where: nearestOf('glimmer', [id]) }; }
+      case 'excavation': { const d = G.DIGSITES[id]; return { lvl: d.lvl, skill: type, icon: 'encrusted_' + d.relics[0], rows: [`${d.xp} XP a dig · a relic about 1 dig in 8`, "Needs a trowel · restore relics at a tinker's bench"], out: d.relics.map(r => 'encrusted_' + r).concat(d.finds.map(f => f[0])), where: nearestOf('dig', [id]) }; }
       case 'agility': { const d = G.COURSES[id]; return { lvl: d.lvl, skill: type, rows: [`${d.xp} XP per lap`, `About ${Math.round(d.lap * G.TICK_MS / 1000)}s a lap`, `Falls hurt up to ${d.dmg}`], where: nearestOf('course', [id]) }; }
       case 'sailing': { if (id === 'best') return { skill: 'sailing', rows: ['Picks the route with the most XP per minute near you', 'Switches to a better route as you level up', 'Fetches fare money from the bank'] };
         const r = G.ROUTES[+id], A = G.DOCKS[r.a], Bd = G.DOCKS[r.b], near = d => G.TOWNS.slice().sort((a, b) => Math.hypot(a.cx - d.x, a.cy - d.y) - Math.hypot(b.cx - d.x, b.cy - d.y))[0];
@@ -1243,7 +1268,7 @@
         return { rows: [`${q.diff} · ${q.qp} quest point${q.qp > 1 ? 's' : ''} · ${q.steps.length} steps`, `Start: ${g.name}, ${g.town}`, Object.entries((q.req && q.req.skills) || {}).map(([k, v]) => `${G.SKILL_INFO[k].name} ${v}${L(k) < v ? ' ✗' : ' ✓'}`).join(' · ') || 'No skill requirements'], out: Object.keys((q.reward && q.reward.items) || {}), desc: q.desc }; }
       default: { const r = G.RECIPE_BY_ID[id]; if (!r) return { rows: [] };
         const can = Math.min(...Object.entries(r.inputs).map(([k, q]) => Math.floor(have(k) / q)));
-        return { lvl: r.lvl, skill: r.skill, icon: r.out, rows: [`${r.xp} XP each${r.station ? ' · at a ' + r.station : ''}`, `Needs ${Object.entries(r.inputs).map(([k, q]) => `${q}× ${G.ITEMS[k].name} (have ${fmt(have(k))})`).join(', ')}`, `You can make ${fmt(can)} now`], out: r.out ? [r.out] : [] }; }
+        return { lvl: r.lvl, skill: r.skill, icon: r.out, rows: [`${r.xp} XP each${r.station ? ' · at a ' + (r.station === 'tinkerbench' ? "tinker's bench" : r.station) : ''}`, `Needs ${Object.entries(r.inputs).map(([k, q]) => `${q}× ${G.ITEMS[k].name} (have ${fmt(have(k))})`).join(', ')}`, `You can make ${fmt(can)} now`], out: r.out ? [r.out] : [] }; }
     }
   };
   U.openPicker = () => {

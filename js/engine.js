@@ -114,7 +114,7 @@
 
   G.addXp = function (s, amt) {
     const p = G.player, before = G.lvl(s);
-    if (G.OUTFITS && G.OUTFITS[s] && amt > 0) { const m = G.outfitXp(s); if (m > 1) amt = Math.round(amt * m * 10) / 10; }   // skilling outfit bonus
+    if (G.outfitXp && amt > 0) { const m = G.outfitXp(s); if (m > 1) amt = Math.round(amt * m * 10) / 10; }   // skilling outfit (and gizmo) bonus
     p.skills[s] = Math.min(200e6, p.skills[s] + amt);
     const after = G.lvl(s);
     if (!G.fastMode) G.events.push({ type: 'xp', skill: s, amt });
@@ -630,6 +630,11 @@
       case 'npc': action = { type: 'npc', obj: o, cb: opts.cb }; break;
       case 'lodestone': action = { type: 'lodestone', obj: o }; break;
       case 'tradepost': action = { type: 'tradepost', obj: o }; break;
+      case 'glimmer': case 'dig': {   // Channelling and Excavation (lore.js)
+        const X = G.GATHER_EXT[o.kind], err = X.check(o);
+        if (err) { say(err); return false; }
+        action = { type: 'gather', obj: o }; break;
+      }
       case 'bank': action = { type: 'bank', obj: o, cb: opts.cb }; break;
       case 'shop': action = { type: 'shop', obj: o, cb: opts.cb }; break;
       default: action = { type: 'station', obj: o, recipe: opts.recipe || null, count: opts.count || 0 };
@@ -666,6 +671,7 @@
     return false;
   };
 
+  G.deplete = (o, ticks) => deplete(o, ticks);
   function deplete(o, ticks) {
     o.depleted = true;
     o.respawnAt = G.tickCount + Math.round(ticks * (0.8 + Math.random() * 0.4));
@@ -717,6 +723,8 @@
         G.addXp('hunter', d.xp); G.outfitRoll('hunter'); say('You catch something in your trap!');
         deplete(o, d.respawn); p.action = null;
       } else say('Your trap comes up empty. You reset it.');
+    } else if (G.GATHER_EXT && G.GATHER_EXT[o.kind]) {
+      G.GATHER_EXT[o.kind].attempt(a, say);
     } else if (o.kind === 'course') {
       const d = G.COURSES[o.type], L = G.lvl('agility');
       if (Math.random() < Math.max(0.03, 0.3 - (L - d.lvl) * 0.015)) {
@@ -1036,17 +1044,17 @@
       case 'npc': p.action = null; if (a.cb) a.cb(); else if (o.type === 'quest') G.ui.openQuestGiver(o); else G.ui.openSlayer(o); return;
       case 'lodestone': p.action = null; G.activateLode(o); G.ui.openLodestones(); return;
       case 'tradepost': p.action = null; G.ui.openMarket(o); return;
-      case 'farm': farmStep(a); return;
+      case 'farm': G.inGather = true; try { farmStep(a); } finally { G.inGather = false; } return;
       case 'gather':
         if (o.depleted) { p.action = null; return; }
         if (!a.started) {
           a.started = true; p.actionTimer = Math.max(p.actionTimer, 2);
           if (!a.silent) G.msg({ tree: 'You swing your axe at the tree.', rock: 'You swing your pickaxe at the rock.', fish: 'You attempt to catch some fish.',
-            stall: 'You reach for the stall…', hunt: 'You set your trap and wait.', course: 'You start a lap of the course.' }[o.kind]);
+            stall: 'You reach for the stall…', hunt: 'You set your trap and wait.', course: 'You start a lap of the course.' }[o.kind] || (G.GATHER_EXT[o.kind] || {}).start);
         }
         if (p.actionTimer > 0) return;
-        p.actionTimer = o.kind === 'course' ? G.COURSES[o.type].lap : o.kind === 'stall' ? 5 : 8;
-        gatherAttempt(a);
+        p.actionTimer = o.kind === 'course' ? G.COURSES[o.type].lap : o.kind === 'stall' ? 5 : G.GATHER_EXT[o.kind] ? G.GATHER_EXT[o.kind].ticks : 8;
+        G.inGather = true; try { gatherAttempt(a); } finally { G.inGather = false; }   // couriers (lore.js) only bank gathered items
         return;
       case 'station':
         if (!a.recipe) { p.action = null; G.ui.openStation(o); return; }
@@ -1090,8 +1098,8 @@
     const data = {
       v: 1, world: G.WORLD_VERSION, savedAt: Date.now(), offline: G.offlineEnabled !== false,
       player: { x: p.sailing ? G.DOCKS[p.sailing.to].land.x : p.x, y: p.sailing ? G.DOCKS[p.sailing.to].land.y : p.y, hp: p.hp, skills: p.skills, inv: p.inv, equip: p.equip, ammoQty: p.ammoQty, coins: p.coins, bank: p.bank,
-        style: p.style, retaliate: p.retaliate, prayer: p.prayer, slayer: p.slayer, spell: p.spell, lodestones: p.lodestones, toolbelt: p.toolbelt, offers: p.offers, boxes: G.boxes(), quests: p.quests || {}, qtrack: p.qtrack || null },
-      patches: G.PATCHES.map(o => o.crop ? [o.crop, o.growLeft, o.left] : 0), speed: G.speed || 1, skills24: true,
+        style: p.style, retaliate: p.retaliate, prayer: p.prayer, slayer: p.slayer, spell: p.spell, lodestones: p.lodestones, toolbelt: p.toolbelt, offers: p.offers, boxes: G.boxes(), quests: p.quests || {}, qtrack: p.qtrack || null, courierOff: !!p.courierOff },
+      patches: G.PATCHES.map(o => o.crop ? [o.crop, o.growLeft, o.left] : 0), speed: G.speed || 1, skills24: true, skills27: true,
       bot: { active: B.active, paused: B.paused, task: B.task, stats: B.stats, queue: B.queue, qi: B.qi, loop: B.loop, useLodes: B.useLodes, autoGear: B.autoGear },
     };
     try { localStorage.setItem(G.SAVE_KEY, JSON.stringify(data)); } catch (e) { /* storage full or blocked */ }
@@ -1124,12 +1132,14 @@
     p.toolbelt = [...new Set((s.toolbelt || []).filter(id => G.canBelt(id)))];
     p.quests = {};
     for (const id in s.quests || {}) if (G.QUEST_BY_ID && G.QUEST_BY_ID[id]) p.quests[id] = { s: s.quests[id].s | 0, n: s.quests[id].n | 0 };
+    p.courierOff = !!s.courierOff;
     const qt = s.qtrack && typeof s.qtrack === 'object' ? s.qtrack : {};
     p.qtrack = { id: G.QUEST_BY_ID && G.QUEST_BY_ID[qt.id] ? qt.id : null, arrow: qt.arrow !== false, min: !!qt.min, none: !!qt.none };
     p.offers = G.market ? G.market.load(s.offers) : [];
     (data.patches || []).forEach((v, i) => { const o = G.PATCHES[i]; if (o && v && G.CROPS[v[0]]) { o.crop = v[0]; o.growLeft = v[1]; o.left = v[2]; } });
     G.speed = [1, 2, 3, 4, 5, 10].includes(data.speed) ? data.speed : 1;
     if (!data.skills24 && G.STARTER_EXTRAS) { for (const [id, q] of G.STARTER_EXTRAS.inv) p.bank[id] = (p.bank[id] || 0) + q; for (const id in G.STARTER_EXTRAS.bank) p.bank[id] = (p.bank[id] || 0) + G.STARTER_EXTRAS.bank[id]; data.newSkills = true; }
+    else if (!data.skills27) { p.bank.trowel = (p.bank.trowel || 0) + 1; data.loreSkills = true; }   // Channelling, Excavation and Tinkering arrive
     G.offlineEnabled = data.offline !== false;
     return data;
   };

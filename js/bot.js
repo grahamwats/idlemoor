@@ -12,11 +12,11 @@
   G.onGain = (id, qty) => { if (B.active && !B.paused && qty > 0) B.stats.gained[id] = (B.stats.gained[id] || 0) + qty; };
   G.botDone = n => { if (B.active && !B.paused && B.stats) B.stats.done = (B.stats.done || 0) + n; };
 
-  const GATHER = { woodcutting: 'tree', mining: 'rock', fishing: 'fish', thieving: 'stall', hunter: 'hunt', agility: 'course' };
+  const GATHER = { woodcutting: 'tree', mining: 'rock', fishing: 'fish', thieving: 'stall', hunter: 'hunt', agility: 'course', channelling: 'glimmer', excavation: 'dig' };
   B.GATHER = GATHER;
-  const TOOLS = { woodcutting: 'axe', mining: 'pickaxe', hunter: 'trap', thieving: null, agility: null };
+  const TOOLS = { woodcutting: 'axe', mining: 'pickaxe', hunter: 'trap', thieving: null, agility: null, channelling: null, excavation: 'trowel' };
   B.toolFor = t => t.skill in TOOLS ? TOOLS[t.skill] : G.SPOTS[t.target].tool;
-  B.targetDef = t => ({ woodcutting: G.TREES, mining: G.ROCKS, fishing: G.SPOTS, thieving: G.STALLS, hunter: G.CREATURES, agility: G.COURSES })[t.skill][t.target];
+  B.targetDef = t => ({ woodcutting: G.TREES, mining: G.ROCKS, fishing: G.SPOTS, thieving: G.STALLS, hunter: G.CREATURES, agility: G.COURSES, channelling: G.GLIMMERS, excavation: G.DIGSITES })[t.skill][t.target];
   B.products = t => {
     const d = B.targetDef(t);
     switch (t.skill) {
@@ -24,6 +24,8 @@
       case 'mining': return [d.ore];
       case 'fishing': return d.fish.map(f => 'raw_' + f);
       case 'thieving': case 'hunter': return d.loot.map(l => l[0]);
+      case 'channelling': return [d.mote];
+      case 'excavation': return d.relics.map(r => 'encrusted_' + r).concat(d.finds.map(f => f[0]));
       default: return [];
     }
   };
@@ -420,7 +422,7 @@
       return;
     }
     if (busy('gather') && !p.action.obj.depleted) {
-      B.status = def.pick ? `Pickpocketing a ${def.who}…` : `${{ woodcutting: 'Chopping', mining: 'Mining', fishing: 'Fishing at', thieving: 'Stealing from', hunter: 'Hunting at', agility: 'Running the' }[t.skill]} ${def.name.toLowerCase()}…`;
+      B.status = def.pick ? `Pickpocketing a ${def.who}…` : `${{ woodcutting: 'Chopping', mining: 'Mining', fishing: 'Fishing at', thieving: 'Stealing from', hunter: 'Hunting at', agility: 'Running the', channelling: 'Channelling the', excavation: 'Digging at the' }[t.skill]} ${def.name.toLowerCase()}…`;
       return;
     }
     const obj = nearestObj(o => o.kind === kind && o.type === t.target && !o.depleted && !B.dangerous(o.x, o.y))

@@ -426,3 +426,29 @@ button.stop:hover:not(:disabled) { background: #6e2828; }
 #auto .ahelp { color: #9a8f76; font-size: 12px; margin: 4px 2px 10px; }
 #auto .ahelp summary { cursor: pointer; color: #c9a85a; }
 #auto .ahelp p { margin: 6px 0; line-height: 1.45; }
+
+/* ---------------------------------------------------------------- item wiki */
+#openwiki { position: absolute; right: 34px; top: 4px; padding: 1px 5px; font-size: 14px; background: rgba(30,24,16,.85); }
+#wiki { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
+#wiki .wk-box { width: min(980px, 94vw); height: min(700px, 90vh); display: flex; flex-direction: column; background: #2b2419; border: 2px solid #6a5838; border-radius: 8px; box-shadow: 0 14px 50px rgba(0,0,0,.7); }
+#wiki .wk-head { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid #4a3d29; }
+#wiki .wk-head b { font: 700 17px Georgia, serif; color: #e8c14a; flex: 1; }
+#wiki .wk-q { width: 230px; padding: 5px 8px; }
+#wiki .wk-main { flex: 1; display: flex; min-height: 0; }
+#wiki .wk-list { width: 250px; overflow-y: auto; border-right: 1px solid #4a3d29; padding: 6px; }
+#wiki .wk-list .wk-l { display: flex; padding: 2px 4px; border-radius: 4px; }
+#wiki .wk-list .wk-l.on { background: #4a3d29; }
+#wiki .wk-page { flex: 1; overflow-y: auto; padding: 12px 16px; color: #e8dcc0; }
+#wiki .wk-l { display: inline-flex; align-items: center; gap: 3px; color: #f0d890; cursor: pointer; text-decoration: none; margin-right: 6px; }
+#wiki .wk-l:hover { color: #fff; text-decoration: underline; }
+#wiki .wk-l img { width: 20px; height: 20px; }
+#wiki .wk-top { display: flex; align-items: center; gap: 12px; }
+#wiki .wk-top img { width: 48px; height: 48px; background: #1e1912; border: 1px solid #4a3d29; border-radius: 6px; }
+#wiki .wk-top h3 { margin: 0; font: 700 20px Georgia, serif; color: #e8c14a; }
+#wiki .wk-top small, #wiki .wk-row small { color: #b8ad92; }
+#wiki .wk-ex { margin: 8px 0 4px; color: #cfc4a8; font-style: italic; }
+#wiki .wk-sec { margin: 14px 0 6px; font: 700 14px Georgia, serif; color: #e8c14a; border-bottom: 1px solid #4a3d29; padding-bottom: 3px; }
+#wiki .wk-row { display: flex; gap: 10px; padding: 5px 2px; border-bottom: 1px solid rgba(74,61,41,.5); line-height: 1.45; }
+#wiki .wk-row small { display: block; }
+#wiki .wk-tag { flex: none; width: 82px; color: #c9b37a; font-size: 12px; padding-top: 2px; }
+#wiki .wk-none { color: #8a8070; padding: 8px 4px; }

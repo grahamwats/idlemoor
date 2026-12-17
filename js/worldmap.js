@@ -103,6 +103,13 @@
       if (o.guild) continue;
       pois.push({ x: o.x, y: o.y, icon: '🪤', col: '#6a8a3a', minZ: 3, labelZ: 7, name: `${G.CREATURES[o.type].name} (Hunter ${G.CREATURES[o.type].lvl})`, small: 1 });
     }
+    // one marker per glimmer cluster / dig site (the first node of each), plus every tinker's bench
+    for (const st of G.LORE_SITES || []) {
+      const o = G.objAt[st.y * G.W + st.x]; if (!o) continue;
+      if (st.kind === 'glimmer') { const d = G.GLIMMERS[o.type]; pois.push({ x: st.x, y: st.y, icon: '🔮', col: d.c, minZ: 3, labelZ: 7, name: `${d.name}s (Channelling ${d.lvl})`, small: 1 }); }
+      else { const d = G.DIGSITES[o.type]; pois.push({ x: st.x, y: st.y, icon: '🏺', col: '#a8784a', minZ: 3, labelZ: 7, name: `${d.name} (Excavation ${d.lvl})`, small: 1 }); }
+    }
+    for (const o of G.objects) if (o.kind === 'tinkerbench') pois.push({ x: o.x, y: o.y, icon: '⚙️', col: '#c8a050', minZ: 10, name: "Tinker's bench" });
     for (let i = 0; i < G.PATCHES.length; i += 4) { const o = G.PATCHES[i]; pois.push({ x: o.x + 1, y: o.y, icon: '🌱', col: '#5a9a3a', minZ: 6, name: 'Farm patches' }); }
     M.pois = pois;
   }
