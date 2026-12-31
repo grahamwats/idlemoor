@@ -164,12 +164,12 @@
     // pan / zoom / click
     const cv = M.cv;
     let drag = null;
-    cv.addEventListener('mousedown', e => {
+    cv.addEventListener('pointerdown', e => {   // pointer events, so a finger can drag the map too
       if (e.button !== 0) return;
       drag = { sx: e.clientX, sy: e.clientY, x: M.x, y: M.y, moved: false };
       M.anim = null;
     });
-    window.addEventListener('mousemove', e => {
+    window.addEventListener('pointermove', e => {
       if (!M.open) return;
       const r = cv.getBoundingClientRect();
       M.mouse = { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -178,7 +178,8 @@
       if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
       if (drag.moved) { M.x = drag.x - dx / M.z; M.y = drag.y - dy / M.z; M.clamp(); hidePop(); }
     });
-    window.addEventListener('mouseup', e => {
+    window.addEventListener('pointercancel', () => { drag = null; });
+    window.addEventListener('pointerup', e => {
       if (!drag) return;
       const d = drag; drag = null;
       if (!d.moved && M.open) {
@@ -300,6 +301,11 @@
     G.ui.hideMenu && G.ui.hideMenu();
     M.resize(); M.saveHash();
     requestAnimationFrame(M.frame);
+  };
+  // open the map centred on one world tile, with the marker on it
+  M.showAt = function (x, y, z) {
+    history.replaceState(null, '', `#map?x=${Math.round(x)}&y=${Math.round(y)}&z=${z || 10}`);
+    M.show_();
   };
   M.close = function () {
     M.open = false; M.el.classList.add('hidden'); hidePop();

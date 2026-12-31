@@ -214,9 +214,12 @@
     for (const s in r.xp || {}) G.addXp(s, r.xp[s]);
     if (r.coins) P().coins += r.coins;
     for (const [iid, n] of items) { if (G.canAdd(iid)) G.invAdd(iid, n); else P().bank[iid] = (P().bank[iid] || 0) + n; }
+    G.clog.act('quest:' + q.diff);
+    for (const [iid, n] of items) G.clog.find('quest:' + q.diff, iid, n);
     G.msg(`Quest complete: ${q.name}! You gain ${q.qp} quest point${q.qp > 1 ? 's' : ''}.`, 'lvl');
     if (G.QUESTS.every(x => G.questState(x.id) === 'done')) {
       if (G.canAdd('quest_cape')) G.invAdd('quest_cape', 1); else P().bank.quest_cape = (P().bank.quest_cape || 0) + 1;
+      G.clog.find('quest:Grandmaster', 'quest_cape');
       G.msg('You have completed every quest in the land! You receive the Quest cape.', 'lvl');
     }
     G.dirty.quests = G.dirty.inv = G.dirty.skills = G.dirty.bank = true;

@@ -567,6 +567,7 @@
     $('#modal-body').innerHTML = `<div class="sg-head"><div><b>Level ${L}</b> · ${fmt(xp)} XP${L < 99 ? ` · ${fmt(nxt - xp)} XP to level ${L + 1}` : ' · max level'}</div>
         <div class="sg-bar"><div style="width:${pct.toFixed(1)}%"></div></div>
         <div class="sg-sum">${list.filter(e => e.lvl <= L).length} of ${list.length} unlocked${nextLvl ? ` · next unlock at level <b>${nextLvl}</b>` : ''}</div>
+        ${L < 99 ? `<button class="sg-goal" data-goalskill="${s}">🎯 Set a level goal</button>` : ''}
         ${cats.length > 1 ? `<div class="sg-tabs"><button data-cat="" class="on">All</button>${cats.map(c => `<button data-cat="${c}">${CAT[c] || c}</button>`).join('')}</div>` : ''}</div>
       <div class="sg-list">${list.length ? list.map(e => `<div class="sg-row ${e.lvl <= L ? 'got' : ''} ${e.lvl === nextLvl ? 'next' : ''}" data-c="${e.cat}">
           <span class="sg-lv">${e.lvl}</span><span class="sg-ic">${e.icon.item ? iconImg(e.icon.item) : e.icon.emoji}</span>
@@ -777,6 +778,7 @@
           det += `<button class="qj-bot qj-track ${tr ? 'on' : ''}" data-trackq="${tr ? '' : q.id}">${tr ? '📌 Tracking this quest (click to stop)' : '📌 Set as current quest'}</button>`;
           det += `<button class="qj-bot" data-botq="${q.id}">🤖 Let the bot do this quest</button>`;
         }
+        if (s !== 'done') det += `<button class="qj-bot" data-goalquest="${q.id}">🎯 Set as goal (works out what you need)</button>`;
         det += '</div>';
       }
       return `<div class="qj ${cls}" data-q="${q.id}"><div class="qj-name">${esc(q.name)}</div>${det}</div>`;
@@ -1122,6 +1124,7 @@
     $('#modal-body').innerHTML = `<p>Your character kept working for <b>${fmtTime(ms / G.TICK_MS)}</b>.</p>
       ${rows.join('') || '<p>No experience gained.</p>'}
       ${gained.length ? `<div class="sect">Items collected</div><div class="gains">${gained.join('')}</div>` : ''}
+      ${G.clog.freshHtml(snap.log || 0)}
       ${B.stats ? `<p class="muted">Bank trips: ${B.stats.trips - (snap.trips || 0)} · Kills: ${B.stats.kills - (snap.kills || 0)}</p>` : ''}
       <p class="muted">Status: ${esc(B.active ? (B.paused ? 'paused' : B.status) : B.status)}</p>`;
   };

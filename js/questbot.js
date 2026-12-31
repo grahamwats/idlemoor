@@ -28,6 +28,12 @@
       for (const k in G.STALLS) for (const l of G.STALLS[k].loot) add(l[0], { type: 'gather', skill: 'thieving', target: k, lvl: G.STALLS[k].lvl });
       for (const k in G.MONSTERS) for (const d of G.MONSTERS[k].drops || []) if ((d.chance || 0) >= 0.02) add(d.id, { type: 'kill', mon: k, chance: d.chance });
       for (const k in G.CROPS) add(k, { type: 'farm', seed: k });
+      // motes and dig finds, for items nothing above gives (relics turn up often enough to dig for)
+      const late = [];
+      for (const k in G.GLIMMERS || {}) late.push([G.GLIMMERS[k].mote, 'channelling', k, G.GLIMMERS[k].lvl]);
+      for (const k in G.DIGSITES || {}) for (const id of G.DIGSITES[k].relics.map(r => 'encrusted_' + r).concat(G.DIGSITES[k].finds.map(f => f[0]))) late.push([id, 'excavation', k, G.DIGSITES[k].lvl]);
+      const known = new Set(Object.keys(SRC));
+      for (const [id, skill, target, lvl] of late) if (!known.has(id)) add(id, { type: 'gather', skill, target, lvl });
       const rank = s => s.type === 'buy' ? 0 : s.type === 'recipe' ? 1 : s.type === 'gather' ? (s.skill === 'thieving' ? 3 : 2) + s.lvl / 1000 : s.type === 'kill' ? 4 + (1 - s.chance) : 5;
       for (const k in SRC) SRC[k].sort((a, b) => rank(a) - rank(b));
     }
@@ -105,7 +111,7 @@
     }
     return null;
   };
-  B.planItem = planItem;
+  B.planItem = planItem; B.itemSources = sources; B.toolStep = toolStep;
 
   // items any active quest still asks for: the bot won't eat these
   const questNeeds = () => {
@@ -155,6 +161,8 @@
     return null;
   };
 
+  B.questBlocker = questBlocker;
+
   // which quest to work on: the one asked for, or (every-quest mode) the current one, then other started ones, then new ones
   const pickQuest = t => {
     if (t.quest !== 'all') return G.QUEST_BY_ID[t.quest];
@@ -174,8 +182,8 @@
 
   // a step the bot can't do: skip that quest in every-quest mode (true = handled), otherwise let the task stop
   B.questFail = reason => {
-    const t = B.task;
-    if (t.quest !== 'all' || !B.qCur || B.qBlocked[B.qCur]) return false;
+    const t = B.task, quest = t.kind === 'goal' ? B.gs && B.gs.a && B.gs.a.quest : t.quest;
+    if (quest !== 'all' || !B.qCur || B.qBlocked[B.qCur]) return false;
     B.qBlocked[B.qCur] = reason;
     G.msg(`The bot skips ${G.QUEST_BY_ID[B.qCur].name} for now: ${reason}.`, 'bot');
     B.sub = null; B.subKey = ''; B.state = 'work'; B.qCur = null;
@@ -248,11 +256,16 @@
     if (B.qCur !== q.id) { B.qCur = q.id; B.sub = null; B.subKey = ''; G.msg(`The bot is working on the quest: ${q.name}.`, 'bot'); }
     const a = decide(q);
     if (a.fail) return B.stop(a.fail);
+    B.perform(q.name, a);
+  };
+  // carry out one planned step ({ sub }, { bank }, { buy }, { npc } or { visit }); label starts the status line
+  B.perform = (label, a) => {
+    const p = P();
     if (a.sub) {
       const key = JSON.stringify(Object.assign({}, a.sub, { food: 0 }));
       if (key !== B.subKey) { B.sub = a.sub; B.subKey = key; B.state = 'work'; }
       B._run(B.sub);
-      if (B.active && a.what && !/^(Stopped|Resting|Teleporting|Heading)/.test(B.status)) B.status = `${q.name}: ${a.what}…`;
+      if (B.active && a.what && !/^(Stopped|Resting|Teleporting|Heading)/.test(B.status)) B.status = `${label}: ${a.what}…`;
       return;
     }
     // everything else is done by the quest logic itself
@@ -265,7 +278,7 @@
         B.stats.trips++;
         if (Object.entries(a.bank).some(([id, n]) => G.invCount(id) < n)) B.stop('not enough inventory space for the quest items');
       });
-      if (!/^Teleport|^Heading/.test(B.status)) B.status = `${q.name}: fetching items from the bank…`;
+      if (!/^Teleport|^Heading/.test(B.status)) B.status = `${label}: fetching items from the bank…`;
       return;
     }
     if (a.buy) {
@@ -273,10 +286,10 @@
       if (p.coins < cost) {
         if ((p.bank.coins || 0) + p.coins < cost) return B.stop(`can't afford ${a.what.toLowerCase()}`);
         H.goBank(() => G.withdraw('coins', Math.min(p.bank.coins || 0, cost - p.coins + 100)));
-        B.status = `${q.name}: fetching coins…`; return;
+        B.status = `${label}: fetching coins…`; return;
       }
       if (!G.canAdd(a.buy) || (!G.ITEMS[a.buy].stack && G.invFree() < Math.min(a.n, 20))) {
-        H.goBank(() => G.depositAll(H.isTool)); B.status = `${q.name}: making room to shop…`; return;
+        H.goBank(() => G.depositAll(H.isTool)); B.status = `${label}: making room to shop…`; return;
       }
       const shop = H.nearestObj(o => o.kind === 'shop');
       const buy = () => {
@@ -286,13 +299,13 @@
         if (k) G.msg(`The bot buys ${k} ${name(a.buy)} for ${k * price} coins.`, 'bot');
       };
       if (shop) goTo(shop, { cb: buy }, 'a shop'); else goTo(G.objects.find(o => o.kind === 'shop'), { cb: buy }, 'a shop');
-      B.status = `${q.name}: buying ${a.n} ${name(a.buy)}…`;
+      B.status = `${label}: buying ${a.n} ${name(a.buy)}…`;
       return;
     }
-    if (a.npc) { goTo(a.npc, { cb: a.cb }, a.npc.giver ? G.QUEST_GIVERS[a.npc.giver].name : 'them'); if (B.active) B.status = `${q.name}: ${a.what}…`; return; }
+    if (a.npc) { goTo(a.npc, { cb: a.cb }, a.npc.giver ? G.QUEST_GIVERS[a.npc.giver].name : 'them'); if (B.active) B.status = `${label}: ${a.what}…`; return; }
     if (a.visit) {
       const tw = G.TOWNS.find(x => x.name === a.visit), pt = { x: tw.spawn.x, y: tw.spawn.y, comp: H.compOf(tw.spawn.x, tw.spawn.y) };
-      B.status = `${q.name}: travelling to ${a.visit}…`;
+      B.status = `${label}: travelling to ${a.visit}…`;
       if (B.lodeHop([pt])) return;
       if (pt.comp !== H.compOf(p.x, p.y)) { if (!H.voyage([pt], a.visit)) B.stop(`can't reach ${a.visit}`); return; }
       if (!p.path.length && !G.walkTo(pt.x, pt.y, { silent: true }) && !G.walkTo(tw.cx, tw.cy, { silent: true })) B.stop(`can't reach ${a.visit}`);

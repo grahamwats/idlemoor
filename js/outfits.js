@@ -39,6 +39,7 @@
     const room = G.canAdd(id);
     if (room) G.invAdd(id, 1); else { p.bank[id] = (p.bank[id] || 0) + 1; G.dirty.bank = true; }
     G.msg(`While ${o.verb} you find a piece of the ${o.name} outfit: ${G.ITEMS[id].name}!${room ? '' : ' (sent to your bank)'}`, 'lvl');
+    G.clog.find('skill:' + skill, id);
     if (G.bot.active) G.bot.stats.outfit = (G.bot.stats.outfit || 0) + 1;
   };
 })();

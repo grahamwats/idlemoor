@@ -100,7 +100,7 @@
     const p = {
       x: G.SPAWN.x, y: G.SPAWN.y, px: G.SPAWN.x, py: G.SPAWN.y, dir: 'down', hp: 10, skills,
       inv: new Array(28).fill(null), equip: { weapon: 'bronze_sword', head: null, body: null, legs: null, shield: null, ammo: null, cape: null, neck: null, hands: null, feet: null, ring: null }, ammoQty: 0, coins: 0,
-      prayer: 1, prayers: [], boosts: {}, slayer: null, spell: 'auto', stunUntil: 0, sailing: null, lodestones: [], teleporting: null, toolbelt: [], offers: [], lastFoe: null,
+      prayer: 1, prayers: [], boosts: {}, slayer: null, spell: 'auto', clog: { c: {}, f: {} }, stunUntil: 0, sailing: null, lodestones: [], teleporting: null, toolbelt: [], offers: [], lastFoe: null,
       bank: { bread: 10, coins: 100 }, path: [], action: null, actionTimer: 0, attackTimer: 0, eatCd: 0,
       style: 'accurate', retaliate: true, splats: [], lastHit: -999, swingAt: 0,
     };
@@ -654,7 +654,8 @@
     if (Math.random() < Math.min(0.97, (base + (L - d.lvl) * 0.02) * G.outfitSpeed('thieving'))) {
       const tot = d.loot.reduce((a, l) => a + (l[3] || 1), 0); let r = Math.random() * tot, pick = d.loot[0];
       for (const l of d.loot) { r -= l[3] || 1; if (r <= 0) { pick = l; break; } }
-      const q = G.randInt(pick[1], pick[2]); G.invAdd(pick[0], q); G.onGain(pick[0], q);
+      const q = G.randInt(pick[1], pick[2]), got = G.invAdd(pick[0], q), lp = d.pick ? 'act:pockets' : 'act:stalls'; G.onGain(pick[0], q);
+      G.clog.act('skill:thieving'); G.clog.act(lp); G.clog.find(lp, pick[0], got);
       G.addXp('thieving', d.xp); G.outfitRoll('thieving');
       const what = pick[0] === 'coins' ? `${q} coin${q > 1 ? 's' : ''}` : `${q > 1 ? q + ' × ' : ''}${G.ITEMS[pick[0]].name.toLowerCase()}`;
       say(d.pick ? `You pick the ${d.who}'s pocket: ${what}.` : `You steal ${what}.`);
@@ -689,12 +690,12 @@
       const L = G.lvl(skill);
       const pr = Math.min(0.95, d.rate * (1 + (L - d.lvl) * 0.03) * (0.7 + 0.15 * tool.toolTier) * G.outfitSpeed(skill));
       if (Math.random() < pr) {
-        G.gainItem(prod); G.addXp(skill, d.xp); G.onGain(prod, 1); G.outfitRoll(skill);
+        G.gainItem(prod); G.addXp(skill, d.xp); G.onGain(prod, 1); G.clog.act('skill:' + skill); G.clog.find('skill:' + skill, prod); G.outfitRoll(skill);
         say(isTree ? `You get some ${G.ITEMS[prod].name.toLowerCase()}.` : `You manage to mine some ${G.ITEMS[prod].name.toLowerCase()}.`);
         if (!isTree && Math.random() < G.GEM_CHANCE && G.invFree() > 0) {
           let r = Math.random(), gem = G.GEM_TABLE[0][0];
           for (const [id, w] of G.GEM_TABLE) { if (r < w) { gem = id; break; } r -= w; }
-          G.invAdd(gem); G.onGain(gem, 1); if (!G.fastMode) G.msg(`You just found an ${G.ITEMS[gem].name.toLowerCase()}!`, 'lvl');
+          G.invAdd(gem); G.onGain(gem, 1); G.clog.find('skill:mining', gem); if (!G.fastMode) G.msg(`You just found an ${G.ITEMS[gem].name.toLowerCase()}!`, 'lvl');
         }
         if ((!isTree && !d.infinite) || (isTree && Math.random() < d.deplete)) { deplete(o, d.respawn); p.action = null; }
       }
@@ -708,7 +709,7 @@
         const f = G.FISH[k];
         if (Math.random() < Math.min(0.9, f.rate * (1 + (L - f.lvl) * 0.02) * G.outfitSpeed('fishing'))) {
           if (s.bait) G.invRemove(s.bait, 1);
-          G.invAdd('raw_' + k); G.addXp('fishing', f.xp); G.onGain('raw_' + k, 1); G.outfitRoll('fishing');
+          G.invAdd('raw_' + k); G.addXp('fishing', f.xp); G.onGain('raw_' + k, 1); G.clog.act('skill:fishing'); G.clog.find('skill:fishing', 'raw_' + k); G.outfitRoll('fishing');
           say(`You catch some ${f.name.toLowerCase()}.`);
           break;
         }
@@ -719,7 +720,8 @@
       const d = G.CREATURES[o.type], L = G.lvl('hunter');
       if (G.invFree() === 0) { say('Your inventory is too full.'); p.action = null; return; }
       if (Math.random() < Math.min(0.95, (0.35 + (L - d.lvl) * 0.02) * G.outfitSpeed('hunter'))) {
-        for (const [id, mn, mx] of d.loot) { if (!G.canAdd(id)) continue; const q = G.randInt(mn, mx); G.invAdd(id, q); G.onGain(id, q); }
+        G.clog.act('skill:hunter');
+        for (const [id, mn, mx] of d.loot) { if (!G.canAdd(id)) continue; const q = G.randInt(mn, mx); G.clog.find('skill:hunter', id, G.invAdd(id, q)); G.onGain(id, q); }
         G.addXp('hunter', d.xp); G.outfitRoll('hunter'); say('You catch something in your trap!');
         deplete(o, d.respawn); p.action = null;
       } else say('Your trap comes up empty. You reset it.');
@@ -748,6 +750,7 @@
       let q = r.outQty || 1;
       if (r.multi) q = Math.min(8, 1 + Math.floor((G.lvl(r.skill) - r.lvl) / 12));
       if (r.out) { G.invAdd(r.out, q); G.onGain(r.out, q); }
+      if (r.id.startsWith('restore_')) { G.clog.act('act:relics'); G.clog.find('act:relics', r.out, q); }
       G.addXp(r.skill, r.xp); G.botDone(q);
       if (!a.silent && !G.fastMode && r.station !== 'range' && !r.multi && r.out) G.msg(`You make ${q > 1 ? q + ' × ' : ''}${G.ITEMS[r.out].name.toLowerCase()}.`);
     }
@@ -815,11 +818,12 @@
   function killMonster(m) {
     m.dead = true; m.target = null;
     m.respawnAt = G.tickCount + m.d.respawn;
+    G.clog.act('mob:' + m.type);
     for (const dr of m.d.drops) {
       if (Math.random() >= dr.chance) continue;
       // big monsters drop piles of ordinary items as banknotes (one stack instead of a pile)
       const n = G.randInt(dr.min || 1, dr.max || 1), note = (dr.noted || (n > 1 && m.d.lvl >= 60)) && G.noteOf(dr.id);
-      G.spawnGround(note || dr.id, n, m.x, m.y, true);
+      G.spawnGround(note || dr.id, n, m.x, m.y, true); G.clog.find('mob:' + m.type, dr.id, n);
     }
     if (G.bot.active && !G.bot.paused) G.bot.stats.kills++;
     if (G.player.lastFoe && G.player.lastFoe.m === m) G.player.lastFoe.kills++;
@@ -955,7 +959,7 @@
     if (!a.started) { a.started = true; p.actionTimer = 2; return; }
     if (p.actionTimer > 0) return;
     p.actionTimer = 3;
-    G.invAdd(o.crop); G.onGain(o.crop, 1); G.addXp('farming', c.harvestXp);
+    G.invAdd(o.crop); G.onGain(o.crop, 1); G.clog.act('skill:farming'); G.clog.find('skill:farming', o.crop); G.addXp('farming', c.harvestXp);
     if (--o.left <= 0) { o.crop = null; o.growLeft = 0; say('You harvest the last of the crop.'); p.action = null; }
   }
   function playerTick() {
@@ -1098,7 +1102,7 @@
     const data = {
       v: 1, world: G.WORLD_VERSION, savedAt: Date.now(), offline: G.offlineEnabled !== false,
       player: { x: p.sailing ? G.DOCKS[p.sailing.to].land.x : p.x, y: p.sailing ? G.DOCKS[p.sailing.to].land.y : p.y, hp: p.hp, skills: p.skills, inv: p.inv, equip: p.equip, ammoQty: p.ammoQty, coins: p.coins, bank: p.bank,
-        style: p.style, retaliate: p.retaliate, prayer: p.prayer, slayer: p.slayer, spell: p.spell, lodestones: p.lodestones, toolbelt: p.toolbelt, offers: p.offers, boxes: G.boxes(), quests: p.quests || {}, qtrack: p.qtrack || null, courierOff: !!p.courierOff },
+        style: p.style, retaliate: p.retaliate, prayer: p.prayer, slayer: p.slayer, spell: p.spell, lodestones: p.lodestones, toolbelt: p.toolbelt, offers: p.offers, boxes: G.boxes(), quests: p.quests || {}, qtrack: p.qtrack || null, courierOff: !!p.courierOff, clog: p.clog, goals: p.goals },
       patches: G.PATCHES.map(o => o.crop ? [o.crop, o.growLeft, o.left] : 0), speed: G.speed || 1, skills24: true, skills27: true,
       bot: { active: B.active, paused: B.paused, task: B.task, stats: B.stats, queue: B.queue, qi: B.qi, loop: B.loop, useLodes: B.useLodes, autoGear: B.autoGear },
     };
@@ -1135,7 +1139,9 @@
     p.courierOff = !!s.courierOff;
     const qt = s.qtrack && typeof s.qtrack === 'object' ? s.qtrack : {};
     p.qtrack = { id: G.QUEST_BY_ID && G.QUEST_BY_ID[qt.id] ? qt.id : null, arrow: qt.arrow !== false, min: !!qt.min, none: !!qt.none };
+    p.goals = G.goals.load(s.goals);   // older saves have none: the planner starts empty
     p.offers = G.market ? G.market.load(s.offers) : [];
+    p.clog = G.clog.load(s.clog, data);   // older saves have none: it is filled in from what you own and your quests
     (data.patches || []).forEach((v, i) => { const o = G.PATCHES[i]; if (o && v && G.CROPS[v[0]]) { o.crop = v[0]; o.growLeft = v[1]; o.left = v[2]; } });
     G.speed = [1, 2, 3, 4, 5, 10].includes(data.speed) ? data.speed : 1;
     if (!data.skills24 && G.STARTER_EXTRAS) { for (const [id, q] of G.STARTER_EXTRAS.inv) p.bank[id] = (p.bank[id] || 0) + q; for (const id in G.STARTER_EXTRAS.bank) p.bank[id] = (p.bank[id] || 0) + G.STARTER_EXTRAS.bank[id]; data.newSkills = true; }

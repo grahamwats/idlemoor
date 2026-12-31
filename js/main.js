@@ -19,7 +19,7 @@
     const bulk = acc > G.TICK_MS * 6;
     if (bulk && !snap && acc > 60000) {
       snap = { skills: Object.assign({}, G.player.skills), gained: Object.assign({}, G.bot.stats ? G.bot.stats.gained : {}),
-        trips: G.bot.stats ? G.bot.stats.trips : 0, kills: G.bot.stats ? G.bot.stats.kills : 0 };
+        trips: G.bot.stats ? G.bot.stats.trips : 0, kills: G.bot.stats ? G.bot.stats.kills : 0, log: G.clog.fresh.length };
       snapMs = acc;
     }
     G.fastMode = bulk;
@@ -87,6 +87,7 @@
     } else G.msg('Your progress has been loaded.');
     if (save && save.newSkills) G.msg('New skills have arrived: Ranged, Prayer, Magic, Runecraft, Construction, Agility, Herblore, Thieving, Crafting, Fletching, Slayer, Hunter, Firemaking, Farming and Sailing! A starter kit is waiting in your bank. Board boats at any dock ⚓.', 'lvl');
     if (save && save.loreSkills) G.msg('Three new skills have arrived: Channelling 🔮, Excavation 🏺 and Tinkering ⚙️! Look for glimmers and dig sites outside every town, and a tinker\'s bench inside. A trowel is waiting in your bank.', 'lvl');
+    if (save && save.newLog) { const t = G.clog.total(); G.msg(`A collection log has arrived 🏆! ${t.have} of ${t.all} entries were filled in from your quests and what you own. Open it with the 🏆 button or the C key.`, 'lvl'); }
     if (save && save.movedWorld) G.msg('The world has grown! You arrive in Idlemoor with your levels, items and bank intact. Open the map (M) to explore.', 'lvl');
 
     // offline progress

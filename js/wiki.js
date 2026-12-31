@@ -98,6 +98,7 @@
     const it = G.ITEMS[id], p = G.player, own = (p.bank[id] || 0) + G.invCount(id);
     return `<div class="wk-top">${img(id)}<div><h3>${esc(it.name)}</h3><small>${fmt(it.value)} gp value${it.stack ? ' · stacks' : ''} · you own ${fmt(own)}</small></div></div>
       <div class="wk-ex">${U.itemExamine ? esc(String(U.itemExamine(id, own)).replace(/^[\d,]+ × /, '')) : ''}</div>
+      ${G.goals.canGet(id) ? `<button class="wk-goal" data-goalitem="${id}">🎯 Set as goal</button>` : ''}
       <div class="wk-sec">Where to get it</div>${list(sources(id))}
       <div class="wk-sec">What it's used for</div>${list(uses(id))}`;
   };
@@ -107,10 +108,12 @@
     const q = W.q.toLowerCase(), ids = allIds().filter(id => !q || G.ITEMS[id].name.toLowerCase().includes(q));
     el.querySelector('.wk-list').innerHTML = ids.slice(0, 400).map(id => `<a class="wk-l ${id === W.cur ? 'on' : ''}" data-w="${id}">${img(id)}${esc(G.ITEMS[id].name)}</a>`).join('') + (ids.length > 400 ? `<div class="wk-none">${ids.length - 400} more… keep typing</div>` : '');
     el.querySelector('.wk-page').innerHTML = W.cur ? page(W.cur) : '<div class="wk-none">Pick an item on the left, or search for one.</div>';
+    el.classList.toggle('paged', !!W.cur && !W.finding);   // on a phone the list and the page take turns
     el.querySelector('.wk-back').disabled = !W.hist.length;
     el.querySelector('.wk-page').scrollTop = 0;
   };
   W.open = id => {
+    W.finding = !id && !W.cur;
     let el = document.getElementById('wiki');
     if (!el) {
       el = document.createElement('div'); el.id = 'wiki';
@@ -119,7 +122,8 @@
       document.body.appendChild(el);
       const qi = el.querySelector('.wk-q');
       qi.value = W.q;
-      qi.oninput = () => { W.q = qi.value; draw(); };
+      qi.oninput = () => { W.q = qi.value; W.finding = true; draw(); };
+      qi.onfocus = () => { W.finding = true; el.classList.remove('paged'); };
       qi.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') W.close(); };
       el.querySelector('.wk-x').onclick = () => W.close();
       el.querySelector('.wk-back').onclick = () => { if (W.hist.length) { W.cur = W.hist.pop(); draw(); } };
@@ -127,7 +131,7 @@
         if (e.target === el) { W.close(); return; }
         const a = e.target.closest('[data-w]'); if (!a) return;
         if (W.cur && W.cur !== a.dataset.w) W.hist.push(W.cur);
-        W.cur = a.dataset.w; draw();
+        W.cur = a.dataset.w; W.finding = false; draw();
       };
     }
     if (id && G.ITEMS[id]) { id = G.unnote ? G.unnote(id) : id; if (W.cur && W.cur !== id) W.hist.push(W.cur); W.cur = id; }

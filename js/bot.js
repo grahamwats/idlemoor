@@ -38,18 +38,20 @@
     if (t.kind === 'firemake') return `Firemaking: ${G.ITEMS[t.log].name}`;
     if (t.kind === 'farm') return `Farming: ${G.CROPS[t.seed].name}`;
     if (t.kind === 'quest') return t.quest === 'all' ? 'Quests: every quest it can do' : `Quest: ${G.QUEST_BY_ID[t.quest].name}`;
+    if (t.kind === 'goal') return `Goal: ${G.goals.name(t.goal)}`;
     if (t.kind === 'sail') return t.target === 'best' ? 'Sailing: best route nearby' : `Sailing: ${B.routeName(G.ROUTES[+t.target])}`;
     const r = G.RECIPE_BY_ID[t.recipe];
     return `${r.verb}: ${r.name}`;
   };
 
   // ---- stop conditions: an amount (items / kills / laps / logs) and/or a level
-  B.unit = t => t.kind === 'quest' ? 'quests' : t.kind === 'sail' ? 'voyages' : t.kind === 'gather' && t.skill === 'thieving' && G.STALLS[t.target] && G.STALLS[t.target].pick ? 'pockets picked' : t.kind === 'combat' ? 'kills' : t.kind === 'firemake' ? 'logs burned' : t.kind === 'gather' && t.skill === 'agility' ? 'laps' : 'items';
+  B.unit = t => t.kind === 'goal' ? 'steps done' : t.kind === 'quest' ? 'quests' : t.kind === 'sail' ? 'voyages' : t.kind === 'gather' && t.skill === 'thieving' && G.STALLS[t.target] && G.STALLS[t.target].pick ? 'pockets picked' : t.kind === 'combat' ? 'kills' : t.kind === 'firemake' ? 'logs burned' : t.kind === 'gather' && t.skill === 'agility' ? 'laps' : 'items';
   B.goalSkill = t => t.kind === 'sail' ? 'sailing' : t.kind === 'gather' ? t.skill : t.kind === 'firemake' ? 'firemaking' : t.kind === 'farm' ? 'farming' : t.kind === 'process' ? (G.RECIPE_BY_ID[t.recipe] || {}).skill : null;
   B.progress = t => {
     const s = B.stats; if (!s) return 0;
     if (t.kind === 'combat') return s.kills;
     if (t.kind === 'quest') return s.quests || 0;
+    if (t.kind === 'goal') return s.steps || 0;
     if (t.kind === 'firemake' || t.kind === 'sail') return s.done || 0;
     if (t.kind === 'farm') return s.gained[t.seed] || 0;
     if (t.kind === 'gather') return t.skill === 'agility' || (t.skill === 'thieving' && B.targetDef(t).pick) ? s.done || 0 : B.products(t).reduce((a, id) => a + (s.gained[id] || 0), 0);
@@ -57,7 +59,7 @@
     return r && r.out ? s.gained[r.out] || 0 : s.done || 0;
   };
   B.goalText = t => [t.amount > 0 ? `${t.amount} ${B.unit(t)}` : '', t.untilLvl > 0 && B.goalSkill(t) ? `level ${t.untilLvl}` : ''].filter(Boolean).join(' or ');
-  B.reached = t => (t.kind === 'quest' && t.quest !== 'all' && G.questState(t.quest) === 'done') || (t.amount > 0 && B.progress(t) >= t.amount) || (t.untilLvl > 0 && B.goalSkill(t) && G.lvl(B.goalSkill(t)) >= t.untilLvl);
+  B.reached = t => (t.kind === 'goal' && G.goals.done(t.goal)) || (t.kind === 'quest' && t.quest !== 'all' && G.questState(t.quest) === 'done') || (t.amount > 0 && B.progress(t) >= t.amount) || (t.untilLvl > 0 && B.goalSkill(t) && G.lvl(B.goalSkill(t)) >= t.untilLvl);
 
   B.validate = t => {
     if (!t) return 'No task selected.';
@@ -84,6 +86,9 @@
       const r = G.ROUTES[+t.target]; if (!r) return 'Unknown route.';
       if (G.lvl('sailing') < r.req) return `You need Sailing level ${r.req} for that route.`;
       if (r.path === null) return 'That sea route is blocked.';
+    } else if (t.kind === 'goal') {
+      if (!G.goals.valid(t.goal)) return 'Unknown goal.';
+      if (G.goals.done(t.goal)) return `You have already reached this goal: ${G.goals.name(t.goal)}.`;
     } else if (t.kind === 'quest') {
       if (t.quest === 'all') return null;
       const q = G.QUEST_BY_ID[t.quest]; if (!q) return 'Unknown quest.';
@@ -107,7 +112,7 @@
     if (t.kind === 'combat' && B.autoGear) { const d = B.combatFoe(t); if (d && B.betterWeapon(d)) B.state = 'bank'; }
     if (t.kind === 'gather' && (t.skill === 'woodcutting' || t.skill === 'mining') && B.betterBox(t)) B.state = 'bank';
     if (t.kind === 'process' && G.RECIPE_BY_ID[t.recipe] && B.betterBox({ products: Object.keys(G.RECIPE_BY_ID[t.recipe].inputs) })) B.state = 'bank'; B.stats = B.newStats(); B.status = 'Starting…'; B.patches = null; B.sailRoute = null; B.sailOut = false;
-    B.sub = null; B.subKey = ''; B.qCur = null; B.qBlocked = {};
+    B.sub = null; B.subKey = ''; B.qCur = null; B.qBlocked = {}; B.gs = null;
     G.player.action = null; G.player.path = [];
     G.msg(`Automation started — ${B.describe(t)}${B.goalText(t) ? ` (until ${B.goalText(t)})` : ''}.`, 'bot');
     return true;
@@ -117,6 +122,7 @@
     if (!B.active) return;
     // while doing quests, a step the bot can't manage only skips that quest (in "every quest" mode)
     if (reason && B.task && B.task.kind === 'quest' && B.questFail(reason)) return;
+    if (reason && B.task && B.task.kind === 'goal' && B.goalFail(reason)) return;   // a goal tries another way first
     B.active = false; B.paused = false;
     B.status = reason ? `Stopped: ${reason}` : 'Stopped';
     G.msg(`Automation stopped${reason ? ': ' + reason : ''}.`, 'bot');
@@ -147,7 +153,7 @@
   };
   B.complete = () => {
     const t = B.task;
-    G.msg(`Task complete — ${B.describe(t)}: reached ${B.goalText(t)}.`, 'lvl');
+    G.msg(`Task complete — ${B.describe(t)}: ${B.goalText(t) ? `reached ${B.goalText(t)}` : 'all done'}.`, 'lvl');
     B.active = false; B.paused = false; B.status = 'Task complete';
     G.player.action = null; G.player.path = [];
     // a finished task leaves the queue (unless the queue loops), and the next one moves up into its place
@@ -444,6 +450,17 @@
   }
 
   // ------------------------------------------------------------ combat
+  // spell runes: a caster keeps them on bank trips and tops up for the best spell they can pay for
+  B.isRune = id => G.SPELLS.some(s => s.runes[id]);
+  B.runesFor = (casts = 1) => {   // the strongest combat spell there are runes for, bank included
+    const p = G.player, own = id => G.invCount(id) + (p.bank[id] || 0), can = s => s.type === 'combat' && G.lvl('magic') >= s.lvl && Object.entries(s.runes).every(([id, q]) => own(id) >= q * casts);
+    if (p.spell && p.spell !== 'auto') { const s = G.SPELL_BY_ID[p.spell]; return s && can(s) ? s : null; }
+    return G.SPELLS.filter(can).sort((a, b) => b.max - a.max)[0] || null;
+  };
+  B.packRunes = () => {
+    const s = B.runesFor(); if (!s) return;
+    for (const id in s.runes) { const n = s.runes[id] * 300 - G.invCount(id); if (n > 0) G.withdraw(id, n); }
+  };
   function combatTick(t) {
     const p = G.player, max = G.maxHp();
     let target = t.target;
@@ -468,7 +485,9 @@
     }
     if (B.state === 'bank') {
       goBank(() => {
-        G.depositAll(id => foodIds.includes(id));
+        const caster = G.bonuses().type === 'magic';
+        G.depositAll(id => foodIds.includes(id) || (caster && B.isRune(id)));
+        if (caster) B.packRunes();
         let need = t.foodCount - G.player.inv.reduce((a, x) => a + (x && foodIds.includes(x.id) ? 1 : 0), 0);
         for (const id of foodIds) { if (need <= 0) break; need -= G.withdraw(id, need); }
         B.stats.trips++;
@@ -566,6 +585,7 @@
     if (G.lvl(r.skill) < r.lvl) return B.stop('level too low');
     if (r.tool && !G.bestTool(r.tool)) { B.state = 'bank'; return; }   // fetch the tool first
     if (G.hasInputs(r)) {
+      if (r.out && !busy('station') && !busy('craft') && !G.canAdd(r.out) && !Object.keys(r.inputs).some(id => G.invCount(id))) { B.state = 'bank'; return; }   // the rest is in a box and there's no room for what it makes
       if ((busy('station') || busy('craft')) && p.action.recipe === r) { B.status = `${r.verb} ${r.name.toLowerCase()}…`; return; }
       if (!r.station) { G.craft(r, t.max || 300, { silent: true }); return; }
       const stPred = o => o.kind === r.station && (!r.stationType || o.type === r.stationType);
@@ -582,8 +602,9 @@
   function firemakeTick(t) {
     const p = G.player;
     if (busy('bank')) return;
-    if (B.state === 'bank' || !G.invCount(t.log)) {
-      if (B.state !== 'bank' && !G.player.bank[t.log]) return B.stop('out of logs');
+    const lit = G.bestTool('tinderbox');   // it may have been banked while gathering the logs
+    if (B.state === 'bank' || !G.invCount(t.log) || !lit) {
+      if (B.state !== 'bank' && lit && !G.player.bank[t.log]) return B.stop('out of logs');
       B.state = 'bank';
       goBank(() => {
         G.depositAll(toolOf('tinderbox'));
@@ -713,7 +734,7 @@
   const safety = t => {
     const p = G.player;
     if (t.kind !== 'combat' && p.hp <= G.maxHp() * 0.4) {
-      const s = foodSlot(B.task.kind === 'quest' ? B.questFood() : null);
+      const s = foodSlot(B.task.kind === 'quest' || B.task.kind === 'goal' ? B.questFood() : null);
       if (s >= 0) G.eat(s);
       else if (B.state !== 'resting') { B.state = 'resting'; p.action = null; p.path = []; }
     }
@@ -742,6 +763,7 @@
     if (p.sailing) { B.status = 'Sailing…'; return; }
     if (p.teleporting) { B.status = `Teleporting to the ${p.teleporting.to} lodestone…`; return; }
     if (t.kind === 'quest') B.questTick(t);
+    else if (t.kind === 'goal') B.goalTick(t);
     else runTask(t);
   };
 })();
