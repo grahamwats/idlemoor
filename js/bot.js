@@ -177,15 +177,22 @@
 
   // ------------------------------------------------------------ helpers
   B.nearestObj = pred => nearestObj(pred);
-  const nearestObj = pred => {
+  // ok: a slower check, only made for objects nearer than the best so far; list: where to look (all objects unless given)
+  const nearestObj = (pred, ok, list = G.objects) => {
     const p = G.player; let best = null, bd = Infinity;
     const myComp = G.comp[p.y * G.W + p.x];
-    for (const o of G.objects) {
+    for (const o of list) {
       if (!pred(o) || o.badUntil > G.tickCount || (myComp >= 0 && o.comp >= 0 && o.comp !== myComp) || (o.guild && !G.guildOpen(o.guild))) continue;
       const d = Math.hypot(o.x - p.x, o.y - p.y);
-      if (d < bd) { bd = d; best = o; }
+      if (d < bd && (!ok || ok(o))) { bd = d; best = o; }
     }
     return best;
+  };
+  // every gathering spot of one kind and type, remembered so the whole world isn't searched each time
+  const spotLists = {};
+  const spots = (kind, type) => {
+    const k = kind + ':' + type, c = spotLists[k];
+    return c && c.n === G.objects.length ? c.list : (spotLists[k] = { n: G.objects.length, list: G.objects.filter(o => o.kind === kind && o.type === type) }).list;
   };
   // ---- auto-equip: at each bank visit, wear the best armour you own and can use (bank or inventory)
   const ARMOUR = ['head', 'body', 'legs', 'shield', 'cape', 'neck', 'hands', 'feet', 'ring'];
@@ -431,15 +438,16 @@
       B.status = def.pick ? `Pickpocketing a ${def.who}…` : `${{ woodcutting: 'Chopping', mining: 'Mining', fishing: 'Fishing at', thieving: 'Stealing from', hunter: 'Hunting at', agility: 'Running the', channelling: 'Channelling the', excavation: 'Digging at the' }[t.skill]} ${def.name.toLowerCase()}…`;
       return;
     }
-    const obj = nearestObj(o => o.kind === kind && o.type === t.target && !o.depleted && !B.dangerous(o.x, o.y))
-      || nearestObj(o => o.kind === kind && o.type === t.target && !o.depleted);
+    const safe = o => !B.dangerous(o.x, o.y), list = spots(kind, t.target);
+    const obj = nearestObj(o => !o.depleted, safe, list)
+      || nearestObj(o => !o.depleted, null, list);
     // a depleted node close by beats walking across the map for a fresh one
-    const any = nearestObj(o => o.kind === kind && o.type === t.target && !B.dangerous(o.x, o.y));
+    const any = nearestObj(() => true, safe, list);
     if (any && any.depleted && (!obj || Math.hypot(obj.x - p.x, obj.y - p.y) > Math.hypot(any.x - p.x, any.y - p.y) + 25)) {
       if (G.cheb(p, any) > 2 && !p.path.length) G.walkTo(any.x, any.y + 1, { silent: true });
       B.status = 'Waiting for it to respawn…'; return;
     }
-    if (B.lodeHop(objPts(o => o.kind === kind && o.type === t.target && !o.depleted))) return;
+    if (B.lodeHop(list.filter(o => !o.depleted && !(o.guild && !G.guildOpen(o.guild))))) return;
     if (!any && !obj) {
       if (!voyage(objPts(o => o.kind === kind && o.type === t.target), def.name.toLowerCase())) B.stop(`no ${def.name.toLowerCase()} reachable, even by boat`);
       return;

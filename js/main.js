@@ -2,10 +2,12 @@
 // ---------------------------------------------------------------------------
 // Boot + main loop. Fixed-timestep ticks with a time-budgeted catch-up, so the
 // bot keeps working while the tab is hidden (and offline, from the save time).
+// Long gaps are worked out from averages (offline.js) rather than played tick by tick.
 // ---------------------------------------------------------------------------
 (function () {
   const MAX_BACKLOG = 8 * 3600 * 1000;
-  let last = performance.now(), acc = 0, snap = null, snapMs = 0;
+  const COVER = 20;   // more ticks than this still to catch up on: show the progress screen instead of the world
+  let last = performance.now(), acc = 0, snap = null, snapMs = 0, job = null;
   G.backlog = 0;
 
   function botRunning() { return G.bot.active && !G.bot.paused; }
@@ -19,17 +21,20 @@
     const bulk = acc > G.TICK_MS * 6;
     if (bulk && !snap && acc > 60000) {
       snap = { skills: Object.assign({}, G.player.skills), gained: Object.assign({}, G.bot.stats ? G.bot.stats.gained : {}),
-        trips: G.bot.stats ? G.bot.stats.trips : 0, kills: G.bot.stats ? G.bot.stats.kills : 0, log: G.clog.fresh.length };
+        trips: G.bot.stats ? G.bot.stats.trips : 0, kills: G.bot.stats ? G.bot.stats.kills : 0, log: G.clog.fresh.length, pets: G.pets.fresh.length };
       snapMs = acc;
     }
     G.fastMode = bulk;
-    const t0 = performance.now(), budget = document.hidden ? 250 : 30;
+    const t0 = performance.now(), budget = document.hidden ? 250 : acc > G.TICK_MS * COVER ? 120 : 30;
+    if (!job && botRunning() && acc > G.TICK_MS * G.offline.FROM) job = G.offline.plan(() => acc / G.TICK_MS);
     while (acc >= G.TICK_MS) {
-      G.step(); acc -= G.TICK_MS;
+      const j = job && job.next();
+      if (j && !j.done) acc -= j.value * G.TICK_MS;
+      else { job = null; if (!botRunning()) acc = Math.min(acc, 2000 * (G.speed || 1)); G.step(); acc -= G.TICK_MS; }   // the bot finished or stopped: nothing left to work out
       if (performance.now() - t0 > budget) break;
     }
     G.fastMode = false;
-    G.backlog = acc;
+    G.backlog = acc; G.backlogOf = snap ? snapMs : acc;
     if (snap && acc < G.TICK_MS * 6) {
       if (snapMs > 60000) G.ui.showAwaySummary(snap, snapMs);
       snap = null;
@@ -44,7 +49,7 @@
       pump();
       const now = performance.now();
       const alpha = G.backlog >= G.TICK_MS ? 1 : G.backlog / G.TICK_MS;
-      G.R.draw(alpha, now);
+      if (G.backlog <= G.TICK_MS * COVER) G.R.draw(alpha, now);
       G.ui.update(now);
     } catch (e) {
       if (String(e) !== lastErr) { lastErr = String(e); console.error(e); }
@@ -93,7 +98,7 @@
     // offline progress
     if (save && botRunning() && G.offlineEnabled !== false && save.savedAt) {
       const away = Math.min(MAX_BACKLOG, Date.now() - save.savedAt);
-      if (away > 5000) { acc += away; G.msg(`Your character kept working while you were away (${G.ui.fmtTime(away / G.TICK_MS)}).`, 'bot'); }
+      if (away > 5000) { acc += away; G.backlog = acc; G.msg(`Your character kept working while you were away (${G.ui.fmtTime(away / G.TICK_MS)}).`, 'bot'); }
     }
 
     setInterval(() => { if (document.hidden) pump(); }, 1000);

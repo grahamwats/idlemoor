@@ -1,0 +1,25 @@
+# Idlemoor: notes for Claude
+
+A single-player 2D adventure game in plain JavaScript and canvas. No build step, no dependencies, no tests. All names and art are original.
+Run: `python3 -m http.server 8123`, then http://localhost:8123.
+
+## Keep token use low
+- Find the place first with `grep -n`, then read only those lines. Don't read a file over about 40 KB whole.
+- Check with the commands below before opening a browser. Take a screenshot only when the change is about looks.
+- `js/world.js`, `js/render.js` and `js/ui.js` are over 120 KB each.
+
+## How it fits together
+- Classic scripts that share one global, `G`. Load order is in `index.html` and matters: data, content, world, engine, regions, render, ui, main.
+- Script links end in `?v=N`. When you change a file, raise N on all of them so browsers load the new version.
+- The save is `idlemoor_save_v1` in localStorage, written and read in `js/engine.js`. Old saves must keep loading.
+
+## Where things are (all in `js/`)
+- Rules: `engine.js` (ticks, paths, inventory, skills, combat, saving), `main.js` (start, loop), `offline.js` (time away, worked out from averages), `market.js` (trading post).
+- Data: `data.js` (skills, items, recipes, monsters), `content.js` (the wider skill set), `gear.js`, `tiers.js`, `outfits.js`, `lore.js` (three original skills), `rebalance.js` (quest levels).
+- World: `world.js` builds all land from a fixed seed (`G.buildWorld`). Region content: `isle.js` Thalvaren, `realm.js` Eldrenn, `sunder.js` Sunderlands, `north.js` Rimewild, `east.js` Solmarch, `west.js` Farrowmark.
+- Quests: `quests.js`, `quests2.js` (early ones), `sagas.js` (cross-region), `questtrack.js` (tracker panel).
+- Automation: `bot.js`, `questbot.js`, `goals.js` (planner), `goalui.js` (its window).
+- Screen: `render.js` (all art), `fx.js` (light, weather), `ui.js` (panels, bank, menus), `wiki.js`, `worldmap.js`, `collog.js`, `bankplus.js`, `companions.js`, `townsfolk.js`, `nametags.js`.
+
+## Check
+- `node --check js/<file>.js` for each file you changed.

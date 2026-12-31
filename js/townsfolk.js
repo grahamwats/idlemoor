@@ -133,12 +133,12 @@
     if (toPlayer) { f.talkingTo = true; f.wait = 0; G.msg(`${f.name} the ${r.name.toLowerCase()}: "${f.say}"`); }
   }
 
-  function bubble(ctx, x, y, text) {
+  function bubble(ctx, x, y, text, max = 160) {
     ctx.save();
     ctx.font = '10px Georgia, serif';
     const w = Math.min(170, ctx.measureText(text).width + 10), lines = [];
     let cur = '';
-    for (const word of text.split(' ')) { const t2 = cur ? cur + ' ' + word : word; if (ctx.measureText(t2).width > 160 && cur) { lines.push(cur); cur = word; } else cur = t2; }
+    for (const word of text.split(' ')) { const t2 = cur ? cur + ' ' + word : word; if (ctx.measureText(t2).width > max && cur) { lines.push(cur); cur = word; } else cur = t2; }
     lines.push(cur);
     const bw = Math.max(...lines.map(l => ctx.measureText(l).width)) + 10, bh = lines.length * 12 + 6, bx = x - bw / 2, by = y - bh - 6;
     ctx.fillStyle = 'rgba(255,252,240,0.95)'; ctx.strokeStyle = 'rgba(40,30,20,0.85)'; ctx.lineWidth = 1;
@@ -149,6 +149,8 @@
     ctx.restore();
     return w;
   }
+
+  R.bubble = bubble;   // companions speak with the same one
 
   // hook into the renderer's y-sorted list
   R.addDrawables = (list, x0, y0, x1, y1, now) => {

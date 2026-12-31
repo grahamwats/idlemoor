@@ -63,6 +63,7 @@
   const add = (l, pid, id, q, at) => { const f = l.f[pid] = l.f[pid] || {}; if (f[id]) { f[id][0] += q; return false; } f[id] = [q, at]; return true; };
   // one more kill, catch, quest… for a page. Call it before C.find, so the first drop gets the right count
   C.act = pid => { if (!C.pages()[pid]) return; const c = log().c; c[pid] = (c[pid] || 0) + 1; C.changed = true; };
+  C.actMany = (pid, n) => { if (!C.pages()[pid] || !(n > 0)) return; const c = log().c; c[pid] = (c[pid] || 0) + n; C.changed = true; };   // offline.js: many at once
   // an item dropped: ignored unless that page lists it
   C.find = (pid, id, q = 1) => {
     const pg = C.pages()[pid]; if (!pg || !pg.items[id] || !(q > 0)) return;

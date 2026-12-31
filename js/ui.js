@@ -1125,6 +1125,7 @@
       ${rows.join('') || '<p>No experience gained.</p>'}
       ${gained.length ? `<div class="sect">Items collected</div><div class="gains">${gained.join('')}</div>` : ''}
       ${G.clog.freshHtml(snap.log || 0)}
+      ${G.pets.freshHtml(snap.pets || 0)}
       ${B.stats ? `<p class="muted">Bank trips: ${B.stats.trips - (snap.trips || 0)} · Kills: ${B.stats.kills - (snap.kills || 0)}</p>` : ''}
       <p class="muted">Status: ${esc(B.active ? (B.paused ? 'paused' : B.status) : B.status)}</p>`;
   };
@@ -1519,7 +1520,7 @@
       if (U.tab === 'gear') U.renderFoe();
       U.renderTracker();
       const cu = $('#catchup');
-      if (G.backlog > G.TICK_MS * 20) { cu.classList.remove('hidden'); cu.textContent = `⏩ Catching up on ${fmtTime(G.backlog / G.TICK_MS)} of AFK time…`; }
+      if (G.backlog > G.TICK_MS * 20) { const pc = Math.max(0, Math.min(100, Math.round(100 - G.backlog / (G.backlogOf || G.backlog) * 100))); cu.classList.remove('hidden'); cu.innerHTML = `<b>Working out what you did while away…</b><i><u style="width:${pc}%"></u></i><span>${pc}% of ${fmtTime((G.backlogOf || G.backlog) / G.TICK_MS)}</span>`; }
       else cu.classList.add('hidden');
     }
   };

@@ -9,8 +9,10 @@
   const G = window.G, U = G.ui;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = n => Math.floor(n).toLocaleString();
-  const img = id => `<img src="${G.R.icon(id).url}" alt="">`;
-  const link = (id, q) => G.ITEMS[id] ? `<a class="wk-l" data-w="${id}">${img(id)}${q > 1 ? q + '× ' : ''}${esc(G.ITEMS[id].name)}</a>` : esc(id);
+  const extra = id => Object.prototype.hasOwnProperty.call(W.extra, id) ? W.extra[id] : null;   // pages that aren't items
+  const nameOf = id => (extra(id) || G.ITEMS[id]).name;
+  const img = id => `<img src="${extra(id) ? extra(id).pic() : G.R.icon(id).url}" alt="">`;
+  const link = (id, q) => G.ITEMS[id] || extra(id) ? `<a class="wk-l" data-w="${id}">${img(id)}${q > 1 ? q + '× ' : ''}${esc(nameOf(id))}</a>` : esc(id);
   const sk = s => `${G.SKILL_INFO[s].icon} ${G.SKILL_INFO[s].name}`;
   const STATION = { range: 'a range or fire', furnace: 'a furnace', anvil: 'an anvil', workbench: 'a workbench', shrine: 'a shrine', altar: 'a runecraft altar', tinkerbench: "a tinker's bench" };
   const pct = c => c >= 1 ? 'always' : c >= 0.1 ? Math.round(c * 100) + '%' : c >= 0.01 ? (c * 100).toFixed(1) + '%' : '1 in ' + fmt(1 / c);
@@ -92,9 +94,12 @@
   };
 
   // ------------------------------------------------------------ the window
-  const W = G.wiki = { hist: [], q: '' };
+  // W.extra: { id: { name, pic(), page(W, self), find: more words to search by, pin: always listed first } }, filled in by companions.js
+  const W = G.wiki = { hist: [], q: '', extra: {}, link, spawnWhere };
   const list = rows => rows.length ? rows.map(r => `<div class="wk-row"><span class="wk-tag">${r.tag}</span><div><div>${r.html}</div>${r.sub ? `<small>${r.sub}</small>` : ''}</div></div>`).join('') : '<div class="wk-none">Nothing known.</div>';
+  W.rows = list;
   const page = id => {
+    if (extra(id)) return extra(id).page(W, extra(id));
     const it = G.ITEMS[id], p = G.player, own = (p.bank[id] || 0) + G.invCount(id);
     return `<div class="wk-top">${img(id)}<div><h3>${esc(it.name)}</h3><small>${fmt(it.value)} gp value${it.stack ? ' · stacks' : ''} · you own ${fmt(own)}</small></div></div>
       <div class="wk-ex">${U.itemExamine ? esc(String(U.itemExamine(id, own)).replace(/^[\d,]+ × /, '')) : ''}</div>
@@ -105,8 +110,9 @@
   const allIds = () => Object.keys(G.ITEMS).filter(id => !G.ITEMS[id].noted).sort((a, b) => G.ITEMS[a].name.localeCompare(G.ITEMS[b].name));
   const draw = () => {
     const el = document.getElementById('wiki'); if (!el) return;
-    const q = W.q.toLowerCase(), ids = allIds().filter(id => !q || G.ITEMS[id].name.toLowerCase().includes(q));
-    el.querySelector('.wk-list').innerHTML = ids.slice(0, 400).map(id => `<a class="wk-l ${id === W.cur ? 'on' : ''}" data-w="${id}">${img(id)}${esc(G.ITEMS[id].name)}</a>`).join('') + (ids.length > 400 ? `<div class="wk-none">${ids.length - 400} more… keep typing</div>` : '');
+    const q = W.q.toLowerCase(), more = Object.keys(W.extra).filter(id => q ? (nameOf(id) + ' ' + W.extra[id].find).toLowerCase().includes(q) : W.extra[id].pin),
+      ids = more.concat(allIds().filter(id => !q || G.ITEMS[id].name.toLowerCase().includes(q)));
+    el.querySelector('.wk-list').innerHTML = ids.slice(0, 400).map(id => `<a class="wk-l ${id === W.cur ? 'on' : ''}" data-w="${id}">${img(id)}${esc(nameOf(id))}</a>`).join('') + (ids.length > 400 ? `<div class="wk-none">${ids.length - 400} more… keep typing</div>` : '');
     el.querySelector('.wk-page').innerHTML = W.cur ? page(W.cur) : '<div class="wk-none">Pick an item on the left, or search for one.</div>';
     el.classList.toggle('paged', !!W.cur && !W.finding);   // on a phone the list and the page take turns
     el.querySelector('.wk-back').disabled = !W.hist.length;
@@ -134,7 +140,7 @@
         W.cur = a.dataset.w; W.finding = false; draw();
       };
     }
-    if (id && G.ITEMS[id]) { id = G.unnote ? G.unnote(id) : id; if (W.cur && W.cur !== id) W.hist.push(W.cur); W.cur = id; }
+    if (id && (G.ITEMS[id] || extra(id))) { id = G.unnote ? G.unnote(id) : id; if (W.cur && W.cur !== id) W.hist.push(W.cur); W.cur = id; }
     draw();
   };
   W.close = () => { const el = document.getElementById('wiki'); if (el) el.remove(); };

@@ -100,7 +100,7 @@
     const p = {
       x: G.SPAWN.x, y: G.SPAWN.y, px: G.SPAWN.x, py: G.SPAWN.y, dir: 'down', hp: 10, skills,
       inv: new Array(28).fill(null), equip: { weapon: 'bronze_sword', head: null, body: null, legs: null, shield: null, ammo: null, cape: null, neck: null, hands: null, feet: null, ring: null }, ammoQty: 0, coins: 0,
-      prayer: 1, prayers: [], boosts: {}, slayer: null, spell: 'auto', clog: { c: {}, f: {} }, stunUntil: 0, sailing: null, lodestones: [], teleporting: null, toolbelt: [], offers: [], lastFoe: null,
+      prayer: 1, prayers: [], boosts: {}, slayer: null, spell: 'auto', clog: { c: {}, f: {} }, pets: { have: {}, out: null }, stunUntil: 0, sailing: null, lodestones: [], teleporting: null, toolbelt: [], offers: [], lastFoe: null,
       bank: { bread: 10, coins: 100 }, path: [], action: null, actionTimer: 0, attackTimer: 0, eatCd: 0,
       style: 'accurate', retaliate: true, splats: [], lastHit: -999, swingAt: 0,
     };
@@ -827,15 +827,20 @@
     }
     if (G.bot.active && !G.bot.paused) G.bot.stats.kills++;
     if (G.player.lastFoe && G.player.lastFoe.m === m) G.player.lastFoe.kills++;
-    if (G.questKill) G.questKill(m.type);
-    const p = G.player, st = p.slayer;
-    if (st && st.type === m.type && st.left > 0) {
-      st.left--; G.addXp('slayer', m.d.hp);
-      if (st.isle) G.addXp('slayer', m.d.hp);   // island tasks: double XP
-      if (st.left === 0) { G.addXp('slayer', m.d.hp * (st.isle ? 10 : 5)); G.msg('Slayer task complete! Visit a slayer master for a new one.', 'lvl'); }
-    }
+    G.killCredit(m.type);
+    const p = G.player;
     if (p.action && p.action.mon === m) p.action = null;
   }
+  // what a kill counts towards: quests and the slayer task
+  G.killCredit = type => {
+    if (G.questKill) G.questKill(type);
+    const st = G.player.slayer, hp = G.MONSTERS[type].hp;
+    if (st && st.type === type && st.left > 0) {
+      st.left--; G.addXp('slayer', hp);
+      if (st.isle) G.addXp('slayer', hp);   // island tasks: double XP
+      if (st.left === 0) { G.addXp('slayer', hp * (st.isle ? 10 : 5)); G.msg('Slayer task complete! Visit a slayer master for a new one.', 'lvl'); }
+    }
+  };
   function monsterHit(m) {
     const p = G.player, d = m.d;
     const aRoll = (d.att + 8) * ((d.attBonus || 0) + 64);
@@ -1100,9 +1105,9 @@
   G.save = () => {
     const p = G.player, B = G.bot;
     const data = {
-      v: 1, world: G.WORLD_VERSION, savedAt: Date.now(), offline: G.offlineEnabled !== false,
+      v: 1, world: G.WORLD_VERSION, savedAt: Date.now() - (B.active && !B.paused ? G.backlog || 0 : 0),   /* time not caught up on yet still counts next time */ offline: G.offlineEnabled !== false,
       player: { x: p.sailing ? G.DOCKS[p.sailing.to].land.x : p.x, y: p.sailing ? G.DOCKS[p.sailing.to].land.y : p.y, hp: p.hp, skills: p.skills, inv: p.inv, equip: p.equip, ammoQty: p.ammoQty, coins: p.coins, bank: p.bank,
-        style: p.style, retaliate: p.retaliate, prayer: p.prayer, slayer: p.slayer, spell: p.spell, lodestones: p.lodestones, toolbelt: p.toolbelt, offers: p.offers, boxes: G.boxes(), quests: p.quests || {}, qtrack: p.qtrack || null, courierOff: !!p.courierOff, clog: p.clog, goals: p.goals },
+        style: p.style, retaliate: p.retaliate, prayer: p.prayer, slayer: p.slayer, spell: p.spell, lodestones: p.lodestones, toolbelt: p.toolbelt, offers: p.offers, boxes: G.boxes(), quests: p.quests || {}, qtrack: p.qtrack || null, courierOff: !!p.courierOff, clog: p.clog, goals: p.goals, pets: p.pets },
       patches: G.PATCHES.map(o => o.crop ? [o.crop, o.growLeft, o.left] : 0), speed: G.speed || 1, skills24: true, skills27: true,
       bot: { active: B.active, paused: B.paused, task: B.task, stats: B.stats, queue: B.queue, qi: B.qi, loop: B.loop, useLodes: B.useLodes, autoGear: B.autoGear },
     };
@@ -1142,6 +1147,7 @@
     p.goals = G.goals.load(s.goals);   // older saves have none: the planner starts empty
     p.offers = G.market ? G.market.load(s.offers) : [];
     p.clog = G.clog.load(s.clog, data);   // older saves have none: it is filled in from what you own and your quests
+    p.pets = G.pets.load(s.pets);   // older saves have none: no companion has joined you yet
     (data.patches || []).forEach((v, i) => { const o = G.PATCHES[i]; if (o && v && G.CROPS[v[0]]) { o.crop = v[0]; o.growLeft = v[1]; o.left = v[2]; } });
     G.speed = [1, 2, 3, 4, 5, 10].includes(data.speed) ? data.speed : 1;
     if (!data.skills24 && G.STARTER_EXTRAS) { for (const [id, q] of G.STARTER_EXTRAS.inv) p.bank[id] = (p.bank[id] || 0) + q; for (const id in G.STARTER_EXTRAS.bank) p.bank[id] = (p.bank[id] || 0) + G.STARTER_EXTRAS.bank[id]; data.newSkills = true; }

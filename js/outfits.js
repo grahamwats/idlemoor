@@ -34,6 +34,10 @@
   // after a successful gather: a small chance of a piece you don't have yet
   G.outfitRoll = skill => {
     const o = G.OUTFITS[skill]; if (!o || Math.random() >= o.chance) return;
+    G.outfitGive(skill);
+  };
+  G.outfitGive = skill => {
+    const o = G.OUTFITS[skill];
     const missing = o.ids.filter(id => !owns(id)); if (!missing.length) return;
     const id = missing[Math.floor(Math.random() * missing.length)], p = G.player;
     const room = G.canAdd(id);
