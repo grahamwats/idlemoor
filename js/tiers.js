@@ -37,7 +37,6 @@
     const keep = d.loot.filter(l => l[0] === 'feather' || l[0] === 'raw_chicken' || l[0] === 'raw_meat');
     d.loot = (i ? [[hide, 1, 1]] : []).concat([[fib, 1, i ? 1 : 2]], keep);
   });
-  G.CREATURE_TIERS = TIERS.map(t => t[0]);
 
   // logs for bows and staves: the best tree you can chop at the tier's level
   const logFor = L => { let best = 'pine'; for (const k in G.TREES) if (G.TREES[k].lvl <= L && G.TREES[k].lvl >= G.TREES[best].lvl) best = k; return G.TREES[best].log || best + '_logs'; };

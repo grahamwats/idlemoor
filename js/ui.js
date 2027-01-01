@@ -68,6 +68,7 @@
       if (e.key === 'Escape') { U.hideMenu(); U.closeModal(); }
       if ((e.key === 'l' || e.key === 'L') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !(G.map && G.map.open)) { if (U.mode === 'lodestone' && !$('#modal').classList.contains('hidden')) U.closeModal(); else U.openLodestones(); }
     });
+    U.initHold();
     $('#modal-close').addEventListener('click', () => U.closeModal());
     $('#pouch').addEventListener('click', () => { if (U.mode === 'bank') U.depositCoins(U.bankQty); else G.msg(`Your coin pouch holds ${fmt(G.player.coins)} coins.`); });
     $('#pouch').addEventListener('contextmenu', e => {
@@ -100,10 +101,33 @@
       if (b.dataset.sp === 'auto') { G.player.spell = 'auto'; G.dirty.magic = G.dirty.gear = true; return; }
       if (sp2.type === 'combat') { G.player.spell = G.player.spell === sp2.id ? 'auto' : sp2.id; G.dirty.magic = G.dirty.gear = true; }
       else if (sp2.type === 'teleport') { U.manual(); G.castTeleport(sp2.id); }
-      else G.msg(`Right-click an item in your inventory and choose "Cast ${sp2.name}".`);
+      else G.msg(`Right-click (or hold) an item in your inventory and choose "Cast ${sp2.name}".`);
     });
     U.showTab('inv');
     G.dirty.prayer = G.dirty.magic = true;
+  };
+
+  // iPhones send no right-click event for a long press, so holding a finger still sends one here.
+  // Browsers that do send their own (Android) cancel this one.
+  U.initHold = () => {
+    let hold = null;
+    const end = () => { if (hold) clearTimeout(hold.timer); hold = null; };
+    document.addEventListener('touchstart', e => {
+      end();
+      if (e.touches.length !== 1 || !e.target.closest('#game, #inv, #gear, #pouch, .bankgrid')) return;
+      const { clientX, clientY } = e.touches[0], h = hold = { x: clientX, y: clientY, fired: false };
+      h.timer = setTimeout(() => {
+        const el = document.elementFromPoint(clientX, clientY); if (!el) return;
+        h.fired = true;
+        el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY }));
+      }, 550);
+    }, { passive: true });
+    document.addEventListener('touchmove', e => {
+      const t = e.touches[0]; if (hold && !hold.fired && Math.hypot(t.clientX - hold.x, t.clientY - hold.y) > 10) end();
+    }, { passive: true });
+    document.addEventListener('touchend', e => { if (hold && hold.fired) e.preventDefault(); end(); }, { passive: false });   // lifting the finger is not a tap as well
+    document.addEventListener('touchcancel', end);
+    document.addEventListener('contextmenu', e => { if (e.isTrusted && hold) clearTimeout(hold.timer); }, true);
   };
 
   U.chat = (t, cls = '') => {
@@ -131,8 +155,8 @@
     m.innerHTML = '<div class="mh">Choose option</div>' + opts.map((o, i) => `<div class="mi" data-i="${i}">${o.html || esc(o.label)}</div>`).join('');
     m.classList.remove('hidden');
     const r = m.getBoundingClientRect();
-    m.style.left = Math.min(x - r.width / 2, innerWidth - r.width - 4) + 'px';
-    m.style.top = Math.min(y - 8, innerHeight - r.height - 4) + 'px';
+    m.style.left = Math.max(4, Math.min(x - r.width / 2, innerWidth - r.width - 4)) + 'px';
+    m.style.top = Math.max(4, Math.min(y - 8, innerHeight - r.height - 4)) + 'px';
     m.onclick = e => { const it = e.target.closest('.mi'); if (!it) return; U.hideMenu(); U.run(opts[+it.dataset.i]); };
   };
   U.hideMenu = () => $('#ctxmenu').classList.add('hidden');
@@ -610,7 +634,7 @@
       <div class="sect">Toolbelt <small>(${p.toolbelt.length})</small></div>
       ${p.toolbelt.length ? `<div class="belt">${p.toolbelt.slice().sort((a, b) => (G.ITEMS[a].tool > G.ITEMS[b].tool ? 1 : -1) || (G.ITEMS[a].toolTier || 1) - (G.ITEMS[b].toolTier || 1)).map(id => `<div class="bslot" data-belt="${id}" title="${esc(G.ITEMS[id].name)} (click to take out)">${iconImg(id)}</div>`).join('')}</div>` : ''}
       <button id="belt-all" class="belt-btn">🧰 Add all tools from inventory</button>
-      <div class="hint">Tools on your toolbelt work as if you were carrying them but use no inventory space, and stay with you when you bank or die. Right-click a tool in your inventory to add it, or click one here to take it back out.</div>
+      <div class="hint">Tools on your toolbelt work as if you were carrying them but use no inventory space, and stay with you when you bank or die. Right-click (or hold) a tool in your inventory to add it, or click one here to take it back out.</div>
       ${Object.keys(p.boosts).length ? `<div class="sect">Potion boosts</div><div class="bon">${Object.entries(p.boosts).map(([k, v]) => `<div>${G.SKILL_INFO[k].icon} ${G.SKILL_INFO[k].name} <b>+${v}</b></div>`).join('')}</div>` : ''}
       ${p.slayer && p.slayer.left > 0 ? `<div class="sect">Slayer task</div><div class="hint">Kill ${p.slayer.left} more ${esc(G.MONSTERS[p.slayer.type].name.toLowerCase())}s (${p.slayer.total - p.slayer.left}/${p.slayer.total}).</div>` : ''}`;
     U.renderFoe();   // fill the enemy box straight away, so redrawing the tab never makes it blink
@@ -842,13 +866,13 @@
           <input id="bank-search" type="search" placeholder="🔍 Search the bank…" autocomplete="off"><span class="sp"></span><span id="bank-count" class="q-dim"></span></div>
         <div class="bankgrid"></div>
         <div class="bankequip"><span>Equip best gear for</span>${G.EQUIP_FOR.map(([k, n]) => `<button data-eqbest="${k}">${n}</button>`).join('')}</div>
-        <div class="hint">Click an item to withdraw. With 📄 Note on, items come out as banknotes that stack in one slot. Click items in your inventory to deposit. Right-click for more options. Coins you withdraw go straight into your coin pouch.</div>`;
+        <div class="hint">Click an item to withdraw. With 📄 Note on, items come out as banknotes that stack in one slot. Click items in your inventory to deposit. Right-click (or hold) for more options. Coins you withdraw go straight into your coin pouch.</div>`;
       body.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { U.bankQty = b.dataset.q === 'All' ? Infinity : +b.dataset.q; U.renderBank(); });
       body.querySelectorAll('[data-note]').forEach(b => b.onclick = () => { U.bankNote = b.dataset.note === '1'; U.renderBank(); });
       body.querySelector('.bankequip').onclick = e => { const b = e.target.closest('[data-eqbest]'); if (!b) return; G.msg(G.equipBest(b.dataset.eqbest).msg); U.renderBank(); };
       $('#dep-inv').onclick = () => G.depositAll();
       $('#dep-coins').onclick = () => U.depositCoins(Infinity);
-      $('#dep-gear').onclick = () => { for (const k in G.player.equip) { const id = G.player.equip[k]; if (id) { bank[id] = (bank[id] || 0) + 1; G.player.equip[k] = null; } } G.dirty.bank = G.dirty.gear = true; };
+      $('#dep-gear').onclick = () => G.depositWorn();
       const sort = $('#bank-sort'); sort.value = U.bankView.sort;
       sort.onchange = () => { U.bankView.sort = sort.value; saveBV(); U.renderBank(); };
       const search = $('#bank-search'); search.value = U.bankView.q;
@@ -1415,7 +1439,7 @@
       <div class="abtns"><button id="s-tutorial">🎓 Replay the tutorial</button></div>
       <div class="help">
         <div><b>Left-click</b> — walk / default action</div>
-        <div><b>Right-click</b> — all options</div>
+        <div><b>Right-click</b> (or hold a finger) — all options</div>
         <div><b>Shift-click</b> inventory item — drop</div>
         <div><b>Mouse wheel</b> — zoom</div>
         <div><b>Minimap</b> — click to walk</div>

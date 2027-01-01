@@ -1,6 +1,6 @@
 # Idlemoor: notes for Claude
 
-A single-player 2D adventure game in plain JavaScript and canvas. No build step, no dependencies, no tests. All names and art are original.
+A single-player 2D adventure game in plain JavaScript and canvas. No build step, no dependencies. All names and art are original.
 Run: `python3 -m http.server 8123`, then http://localhost:8123.
 
 ## Keep token use low
@@ -23,3 +23,4 @@ Run: `python3 -m http.server 8123`, then http://localhost:8123.
 
 ## Check
 - `node --check js/<file>.js` for each file you changed.
+- `node tests/run.js` (about 10 seconds) tests the rules: bank, saves, old saves, region tasks, selling, sound. `tests/load.js` loads the game in Node without a browser.

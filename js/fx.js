@@ -9,7 +9,6 @@
   // ---- time of day: one full day every 24 real minutes, continuous across reloads
   const DAY_MS = 24 * 60 * 1000;
   G.dayPhase = () => (Date.now() % DAY_MS) / DAY_MS;          // 0 = midnight, .25 sunrise, .5 noon, .75 sunset
-  G.timeOfDay = () => { const h = G.dayPhase() * 24; return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`; };
   function light() {
     const sun = -Math.cos(G.dayPhase() * 2 * PI);              // -1 midnight … 1 noon
     const dark = Math.min(1, Math.max(0, (0.15 - sun) / 0.75)); // 0 by day, 1 deep night

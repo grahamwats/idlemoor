@@ -211,6 +211,14 @@
     });
     G.dirty.inv = G.dirty.bank = true;
   };
+  G.depositWorn = () => {
+    const p = G.player;
+    for (const k in p.equip) {
+      const id = p.equip[k]; if (!id) continue;
+      p.bank[id] = (p.bank[id] || 0) + (k === 'ammo' ? p.ammoQty : 1); p.equip[k] = null;   // the whole quiver, not one arrow
+    }
+    p.ammoQty = 0; G.dirty.bank = G.dirty.gear = true;
+  };
   G.withdraw = (id, qty = 1, asNote = false) => {
     const bank = G.player.bank, have = bank[id] || 0;
     const amt = Math.min(qty, have);

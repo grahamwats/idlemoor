@@ -103,9 +103,9 @@
     { id: 'wbrine', name: 'The Brineflats',           x: 3330, y: 840,  rx: 140, ry: 150, biome: 'desert',    lx: 3320, ly: 880, west: 1 },
     { id: 'wash',   name: 'The Smoulder',             x: 3600, y: 985,  rx: 170, ry: 85,  biome: 'ash',       lx: 3600, ly: 1000, west: 1 },
   ];
-  const W1 = G.ISLE_W = 1696;   // the world's width before Eldrenn: Thalvaren is generated exactly as it was
+  const W1 = 1696;   // the world's width before Eldrenn: Thalvaren is generated exactly as it was
   const W0 = G.OLD_W = 960;
-  const W2 = G.REALM_W = 2368;   // the world's width before the Solmarch: everything west of it is generated exactly as it was
+  const W2 = 2368;   // the world's width before the Solmarch: everything west of it is generated exactly as it was
   const W3 = G.SOL_W = 3160;     // the world's width before the Farrowmark (stored in the columns after it, shown west of the old kingdoms)
   G.SEAS = [
     { name: 'Northern Expanse', x: 150, y: 55 }, { name: 'Frozen Reach', x: 875, y: 48 },
@@ -222,7 +222,7 @@
 
   G.buildWorld = function () {
     // HT: the full height. HF: the height before the Rimewild (the Sunderlands end there). H: the height before the Sunderlands.
-    const W = G.W, HT = G.H, HF = G.SOUTH_H = Math.min(G.H, 1112), H = G.OLD_H = 672, N = W * HT;   // H: the height before the Sunderlands (everything above it is generated exactly as before)
+    const W = G.W, HT = G.H, HF = G.SOUTH_H = Math.min(G.H, 1112), H = 672, N = W * HT;   // H: the height before the Sunderlands (everything above it is generated exactly as before)
     let R = G.mulberry(20261212);
     const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
     const tiles = G.tiles = new Uint8Array(N);
@@ -1219,7 +1219,6 @@
         G.ROADS.push([i, j]);
       }
     }
-    const firstRealmObj = G.objects.length;
     for (const tw of realmTowns) layoutTown(tw, NEWK + 1);
     computeComps();
     let realmComp = comp[realmTowns[0].spawn.y * W + realmTowns[0].spawn.x];
@@ -1234,7 +1233,7 @@
       if (c) tw.dock = buildDock(`${tw.name} docks`, c.x, c.y, c.dx, c.dy, { town: tw.name, realm: true });
     }
     computeComps();
-    realmComp = G.REALM_COMP = comp[realmTowns[0].spawn.y * W + realmTowns[0].spawn.x];
+    realmComp = comp[realmTowns[0].spawn.y * W + realmTowns[0].spawn.x];
     // sea routes: along the realm's coast, west across the Narrows to Thalvaren, and one long voyage home to the old kingdoms
     const realmDocks = G.DOCKS.filter(d => d.realm), isleDocks2 = G.DOCKS.filter(d => d.isle), oldDocks2 = G.DOCKS.filter(d => !d.isle && !d.island && !d.realm);
     const near = (d, list, n) => list.filter(o => o !== d).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y)).slice(0, n);
@@ -1513,7 +1512,7 @@
       if (c) tw.dock = buildDock(`${tw.name} docks`, c.x, c.y, c.dx, c.dy, { town: tw.name, deep: true });
     }
     computeComps();
-    deepComp = G.DEEP_COMP = comp[deepTowns[0].spawn.y * W + deepTowns[0].spawn.x];
+    deepComp = comp[deepTowns[0].spawn.y * W + deepTowns[0].spawn.x];
     // sea routes: along the coast, north across the Sundering Gulf to the old kingdoms, and east to Thalvaren
     const deepDocks = G.DOCKS.filter(d => d.deep), oldDocks3 = G.DOCKS.filter(d => !d.isle && !d.island && !d.realm && !d.deep), isleDocks3 = G.DOCKS.filter(d => d.isle);
     const near3 = (d, list, n) => list.filter(o => o !== d).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y)).slice(0, n);
@@ -1793,7 +1792,7 @@
       if (c) tw.dock = buildDock(`${tw.name} docks`, c.x, c.y, c.dx, c.dy, { town: tw.name, north: true });
     }
     computeComps();
-    northComp = G.NORTH_COMP = comp[northTowns[0].spawn.y * W + northTowns[0].spawn.x];
+    northComp = comp[northTowns[0].spawn.y * W + northTowns[0].spawn.x];
     // sea routes: along the coast, and south off the edge of the map to the old kingdoms, Thalvaren and Eldrenn
     // (a ship sails to the top of the map and comes out at the bottom of the northern rows, which the map shows just above)
     const northDocks = G.DOCKS.filter(d => d.north);
@@ -2084,7 +2083,7 @@
       if (c) tw.dock = buildDock(`${tw.name} docks`, c.x, c.y, c.dx, c.dy, { town: tw.name, east: true });
     }
     computeComps();
-    eastComp = G.EAST_COMP = comp[eastTowns[0].spawn.y * W + eastTowns[0].spawn.x];
+    eastComp = comp[eastTowns[0].spawn.y * W + eastTowns[0].spawn.x];
     // sea routes: along the coast, and west across the Dawnward Sea to Eldrenn
     const eastDocks = G.DOCKS.filter(d => d.east), realmDocks = G.DOCKS.filter(d => d.realm || (d.town && towns.find(t => t.name === d.town && t.realm)));
     const nearE = (d, list, n) => list.filter(o => o !== d).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y)).slice(0, n);
@@ -2367,7 +2366,7 @@
       if (c) tw.dock = buildDock(`${tw.name} docks`, c.x, c.y, c.dx, c.dy, { town: tw.name, west: true });
     }
     computeComps();
-    westComp = G.WEST_COMP = comp[westTowns[0].spawn.y * W + westTowns[0].spawn.x];
+    westComp = comp[westTowns[0].spawn.y * W + westTowns[0].spawn.x];
     // sea routes: along the coast, and east off the edge of the map to the old kingdoms and the Sunderlands
     // (a ship sails to the left edge of the map and comes out at the right edge of these columns, which the map shows just beside it)
     const westDocks = G.DOCKS.filter(d => d.west);

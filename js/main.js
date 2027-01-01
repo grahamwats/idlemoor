@@ -85,7 +85,7 @@
 
     G.msg('Welcome to Idlemoor!', 'lvl');
     if (!save) {
-      G.msg(window.matchMedia('(pointer: coarse)').matches ? 'Tap to walk and interact.' : 'Left-click to walk and interact; right-click for more options.');
+      G.msg(window.matchMedia('(pointer: coarse)').matches ? 'Tap to walk and interact; hold for more options.' : 'Left-click to walk and interact; right-click for more options.');
       G.msg('Open the 🤖 tab to put your character on autopilot — it will gather, fight and bank on its own.');
       G.msg('Press M (or the 🗺️ button) to open the world map.');
       G.msg('Idlemoor is in the middle of a big world: danger and resource tiers rise the further you travel. Start with the pines, copper and tin near town.');
@@ -103,7 +103,7 @@
     }
 
     setInterval(() => { if (document.hidden) pump(); }, 1000);
-    setInterval(() => G.save(), 10000);
+    setInterval(() => { if (!G.resetting) G.save(); }, 10000);   // not over a save that is just being loaded
     document.addEventListener('visibilitychange', () => { if (!G.resetting) G.save(); });
     window.addEventListener('beforeunload', () => { if (!G.resetting) G.save(); });
     requestAnimationFrame(frame);

@@ -62,8 +62,8 @@
     lvl: Math.max(1, lvl), xp: xp * 3, inputs: { [id + '_motes']: 20 }, out: 'courier_wisp', outQty: WISPS[i], ticks: 3 }));
   G.courierText = () => {
     const n = G.invCount('courier_wisp');
-    return G.player.courierOff ? `Couriers are switched off. Right-click a wisp to send them again.`
-      : `While carried, each item you gather goes straight to your bank and uses up one wisp. You carry ${n}. Right-click to switch couriers off.`;
+    return G.player.courierOff ? `Couriers are switched off. Right-click (or hold) a wisp to send them again.`
+      : `While carried, each item you gather goes straight to your bank and uses up one wisp. You carry ${n}. Right-click (or hold) to switch couriers off.`;
   };
   const onGain = G.onGain;
   G.onGain = (id, q) => {
