@@ -55,6 +55,7 @@
       if (diff === 'Grandmaster') list.push(['quest_cape', 'Finish every quest']);
       page('quest:' + diff, 'act', diff + ' quests', 'quest', 'quests completed', list, { icon: '📜', exact: true });
     }
+    for (const g of G.maps.ORDER) page('map:' + g, 'act', G.maps.GRADES[g].name + ' maps', 'map', 'maps finished', G.maps.COSMETICS[g].map(id => [id, `Sometimes in a ${G.maps.GRADES[g].name} chest`]), { icon: '🗺️', exact: true });
     return pages;
   };
 

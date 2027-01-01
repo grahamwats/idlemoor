@@ -45,7 +45,7 @@
       if (!G.canAdd(d.mote)) { say('Your inventory is too full to hold any motes.'); p.action = null; return; }
       if (Math.random() < Math.min(0.95, (0.5 + (L - d.lvl) * 0.02) * G.outfitSpeed('channelling'))) {
         const q = 1 + Math.floor((L - d.lvl) / 15);
-        G.invAdd(d.mote, q); G.onGain(d.mote, q); G.clog.act('skill:channelling'); G.clog.find('skill:channelling', d.mote, q); G.addXp('channelling', d.xp);
+        G.invAdd(d.mote, q); G.onGain(d.mote, q); G.clog.act('skill:channelling'); G.clog.find('skill:channelling', d.mote, q); G.addXp('channelling', d.xp); G.maps.gather('channelling', d.lvl);
         say(`You draw ${q > 1 ? q + ' ' : 'some '}${G.ITEMS[d.mote].name.toLowerCase()} out of the glimmer.`);
         if (Math.random() < 1 / 14) { G.deplete(o, d.respawn); p.action = null; say('The glimmer flickers and fades.'); }
       }
@@ -127,7 +127,7 @@
       if (!G.bestTool('trowel')) { say('You need a trowel.'); p.action = null; return; }
       if (G.invFree() === 0) { say('Your inventory is too full to carry any finds.'); p.action = null; return; }
       if (Math.random() >= Math.min(0.92, (0.42 + (L - d.lvl) * 0.02) * G.outfitSpeed('excavation'))) return;
-      G.addXp('excavation', d.xp); G.clog.act('skill:excavation');
+      G.addXp('excavation', d.xp); G.clog.act('skill:excavation'); G.maps.gather('excavation', d.lvl);
       if (Math.random() < 1 / 8) {
         const rid = 'encrusted_' + d.relics[Math.random() < 0.5 ? 0 : 1];
         G.invAdd(rid); G.onGain(rid, 1); G.clog.find('skill:excavation', rid);

@@ -70,22 +70,8 @@
   ];
 
   // ------------------------------------------------------------ slayer: the Kingsreach master hands out realm tasks
-  const prevAssign = G.slayerAssign;
-  G.slayerAssign = master => {
-    if (!(master && master.realm)) return prevAssign(master);
-    const p = G.player, cb = G.combatLevel();
-    if (G.lvl('slayer') < 20 || cb < 35) {
-      G.msg('Marshal Brigid shakes her head: "Slayer 20 and combat level 35, then we\'ll talk. Here\'s something gentler for now."', 'bad');
-      return prevAssign(master);
-    }
-    const present = new Set(G.SPAWNS.map(z => z.type));
-    let c = Object.keys(G.MONSTERS).filter(k => G.MONSTERS[k].realm && !G.MONSTERS[k].boss && present.has(k) && G.MONSTERS[k].lvl <= cb * 1.3 + 8);
-    if (!c.length) c = ['thornboar'];
-    const type = c[Math.floor(Math.random() * c.length)], n = G.randInt(18, 36);
-    p.slayer = { type, left: n, total: n, isle: true };   // (isle: the bigger, double-XP kind of task)
-    G.msg(`Eldrenn slayer task: kill ${n} ${G.plural(G.MONSTERS[type].name)}. (Realm tasks give double Slayer XP.)`, 'lvl');
-    return p.slayer;
-  };
+  G.slayer.LISTS.realm = { land: 'Eldrenn', pay: 8, kills: [18, 36], slayer: 20, cb: 35, xp2: true, reach: cb => cb * 1.3 + 8, first: 'thornboar',
+    no: 'Marshal Brigid shakes her head: "Slayer 20 and combat level 35, then we\'ll talk. Here\'s something gentler for now."' };
 
   // ------------------------------------------------------------ quest givers
   Object.assign(G.QUEST_GIVERS, {

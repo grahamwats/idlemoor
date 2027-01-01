@@ -16,7 +16,7 @@
     return { dark: dark * 0.55, dusk };
   }
 
-  const SOURCES = { furnace: [4.5, '255,150,60'], range: [3.5, '255,150,60'], fire: [4.5, '255,160,70'], altar: [3.5, null], lodestone: [3.5, '110,180,255'], bank: [2.5, '255,220,140'], decor: [3, '255,150,60'], tradepost: [2.5, '255,220,140'] };
+  const SOURCES = { home: [3, '255,200,120'], furnace: [4.5, '255,150,60'], range: [3.5, '255,150,60'], fire: [4.5, '255,160,70'], altar: [3.5, null], lodestone: [3.5, '110,180,255'], bank: [2.5, '255,220,140'], decor: [3, '255,150,60'], tradepost: [2.5, '255,220,140'] };
   let lc = null, lctx = null;
   function lighting(ctx, now, camX, camY, z, x0, y0, x1, y1) {
     const { dark, dusk } = light();
@@ -34,7 +34,7 @@
     const lights = [];
     const p = G.player; lights.push([p.rx * T + 16, p.ry * T + 18, 5, null, 0.75]);   // the player carries a little light
     R.eachObj(x0 - 5, y0 - 5, x1 + 5, y1 + 5, o => {
-      const s = SOURCES[o.kind]; if (!s || (o.kind === 'decor' && o.type !== 'hearth')) return;
+      const s = SOURCES[o.kind]; if (!s || (o.kind === 'decor' && o.type !== 'hearth') || (o.kind === 'home' && !G.home.lit(o))) return;
       const col = o.kind === 'altar' ? (G.RUNES[o.type] ? hexRgb(G.RUNES[o.type].c) : '200,160,255') : s[1];
       lights.push([o.x * T + 16, o.y * T + 18, s[0] + Math.sin(now / 160 + o.x) * 0.15, col, 1]);
     });

@@ -127,22 +127,8 @@
   ];
 
   // ------------------------------------------------------------ slayer: the Farrowport master hands out Farrowmark tasks
-  const prevAssign = G.slayerAssign;
-  G.slayerAssign = master => {
-    if (!(master && master.west)) return prevAssign(master);
-    const p = G.player, cb = G.combatLevel();
-    if (cb < 20) {
-      G.msg('Huntswoman Bryony shakes her head: "Come back at combat level 20. The Farrowmark eats beginners."', 'bad');
-      return prevAssign(master);
-    }
-    const present = new Set(G.SPAWNS.map(z => z.type));
-    let c = Object.keys(G.MONSTERS).filter(k => G.MONSTERS[k].west && !G.MONSTERS[k].boss && present.has(k) && G.MONSTERS[k].lvl <= cb * 1.3 + 8);
-    if (!c.length) c = ['hedgeboar'];
-    const type = c[Math.floor(Math.random() * c.length)], n = G.randInt(15, 30);
-    p.slayer = { type, left: n, total: n };
-    G.msg(`Farrowmark slayer task: kill ${n} ${G.plural(G.MONSTERS[type].name)}.`, 'lvl');
-    return p.slayer;
-  };
+  G.slayer.LISTS.west = { land: 'the Farrowmark', pay: 6, kills: [15, 30], cb: 20, reach: cb => cb * 1.3 + 8, first: 'hedgeboar',
+    no: 'Huntswoman Bryony shakes her head: "Come back at combat level 20. The Farrowmark eats beginners."' };
 
   // ------------------------------------------------------------ quest givers
   Object.assign(G.QUEST_GIVERS, {

@@ -201,7 +201,7 @@
   const teleport = G.lodeTeleport;
   G.lodeTeleport = (name, opts) => {
     if (!teleport(name, opts)) return false;
-    const tw = G.TOWNS.find(t => t.name === name), tp = G.player.teleporting;
+    const tw = G.TOWNS.find(t => t.name === name) || G.home.lode(name), tp = G.player.teleporting;
     if (T.tierDone(T.landAt(tw.spawn.x, tw.spawn.y), 0)) tp.left = tp.total = Math.ceil(tp.total * LODE);
     return true;
   };

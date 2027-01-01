@@ -95,22 +95,8 @@
   ];
 
   // ------------------------------------------------------------ slayer: the Dawnport master hands out Solmarch tasks
-  const prevAssign = G.slayerAssign;
-  G.slayerAssign = master => {
-    if (!(master && master.east)) return prevAssign(master);
-    const p = G.player, cb = G.combatLevel();
-    if (G.lvl('slayer') < 40 || cb < 60) {
-      G.msg('Sabre-Captain Idra laughs: "Slayer 40 and combat level 60, friend. Then we talk."', 'bad');
-      return prevAssign(master);
-    }
-    const present = new Set(G.SPAWNS.map(z => z.type));
-    let c = Object.keys(G.MONSTERS).filter(k => G.MONSTERS[k].east && !G.MONSTERS[k].boss && present.has(k) && G.MONSTERS[k].lvl <= cb * 1.3 + 8);
-    if (!c.length) c = ['steppestalker'];
-    const type = c[Math.floor(Math.random() * c.length)], n = G.randInt(20, 40);
-    p.slayer = { type, left: n, total: n, isle: true };   // (isle: the bigger, double-XP kind of task)
-    G.msg(`Solmarch slayer task: kill ${n} ${G.plural(G.MONSTERS[type].name)}. (These tasks give double Slayer XP.)`, 'lvl');
-    return p.slayer;
-  };
+  G.slayer.LISTS.east = { land: 'Solmarch', pay: 10, kills: [20, 40], slayer: 40, cb: 60, xp2: true, reach: cb => cb * 1.3 + 8, first: 'steppestalker',
+    no: 'Sabre-Captain Idra laughs: "Slayer 40 and combat level 60, friend. Then we talk."' };
 
   // ------------------------------------------------------------ quest givers
   Object.assign(G.QUEST_GIVERS, {

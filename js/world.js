@@ -538,10 +538,17 @@
     const CWc = Math.ceil(W / G.CH), CHc = Math.ceil(HT / G.CH);
     G.chunkObjs = Array.from({ length: CWc * CHc }, () => []);
     G.CWc = CWc; G.CHc = CHc;
+    // the land mass an object belongs to: its own tile, or the ground beside it when that tile is blocked
+    const compFor = (x, y) => {
+      if (comp[y * W + x] >= 0) return comp[y * W + x];
+      for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const c = comp[(y + dy) * W + x + dx]; if (c >= 0) return c; }
+      return -1;
+    };
+    // computeComps numbers the land masses afresh, so every object needs its number looked up again afterwards
+    const setObjectComps = () => { for (const o of G.objects) o.comp = compFor(o.x, o.y); };
     const addObj = (kind, type, x, y) => {
       const o = { id: G.objects.length, kind, type, x, y, depleted: false, respawnAt: 0, block: kind !== 'fish', seed: R() };
-      o.comp = comp[y * W + x];
-      if (o.comp < 0) for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const c2 = comp[(y + dy) * W + x + dx]; if (c2 >= 0) { o.comp = c2; break; } }
+      o.comp = compFor(x, y);
       G.objects.push(o); G.objAt[y * W + x] = o;
       G.chunkObjs[((y / G.CH) | 0) * CWc + ((x / G.CH) | 0)].push(o);
       return o;
@@ -880,10 +887,7 @@
     reachComps.clear(); reachComps.add(comp[G.SPAWN.y * W + G.SPAWN.x]);
     for (const d of G.DOCKS) reachComps.add(comp[d.land.y * W + d.land.x]);
     for (let i = 0; i < N; i++) reach[i] = comp[i] >= 0 && reachComps.has(comp[i]) ? 1 : 0;
-    for (const o of G.objects) {
-      o.comp = comp[o.y * W + o.x];
-      if (o.comp < 0) for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const c2 = comp[(o.y + dy) * W + o.x + dx]; if (c2 >= 0) { o.comp = c2; break; } }
-    }
+    setObjectComps();
     const onIsle = (x, y) => ok(x, y) && comp[y * W + x] === isleComp;
 
     // town furniture, lodestones, trading posts, and the island's slayer master in Heartwood
@@ -1169,10 +1173,7 @@
     reachComps.clear(); reachComps.add(comp[G.SPAWN.y * W + G.SPAWN.x]);
     for (const d of G.DOCKS) reachComps.add(comp[d.land.y * W + d.land.x]);
     for (let i = 0; i < N; i++) reach[i] = comp[i] >= 0 && reachComps.has(comp[i]) ? 1 : 0;
-    for (const o of G.objects) {
-      o.comp = comp[o.y * W + o.x];
-      if (o.comp < 0) for (const [ddx, ddy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const c2 = comp[(o.y + ddy) * W + o.x + ddx]; if (c2 >= 0) { o.comp = c2; break; } }
-    }
+    setObjectComps();
     if (W > W0) G.ISLE_COMP = comp[towns.find(t => t.isle).spawn.y * W + towns.find(t => t.isle).spawn.x];
 
     // =====================================================================================
@@ -1254,10 +1255,7 @@
     reachComps.clear(); reachComps.add(comp[G.SPAWN.y * W + G.SPAWN.x]);
     for (const d of G.DOCKS) reachComps.add(comp[d.land.y * W + d.land.x]);
     for (let i = 0; i < N; i++) reach[i] = comp[i] >= 0 && reachComps.has(comp[i]) ? 1 : 0;
-    for (const o of G.objects) {
-      o.comp = comp[o.y * W + o.x];
-      if (o.comp < 0) for (const [ddx, ddy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const c2 = comp[(o.y + ddy) * W + o.x + ddx]; if (c2 >= 0) { o.comp = c2; break; } }
-    }
+    setObjectComps();
     const onRealm = (x, y) => ok(x, y) && comp[y * W + x] === realmComp;
     // town furniture, lodestones, trading posts, and a slayer master in Kingsreach
     for (const tw of realmTowns) {
@@ -2534,6 +2532,8 @@
       }
     }
     }   // end of the Farrowmark
+    // each continent above renumbered the land masses when it was added, so the objects placed before it hold old numbers
+    setObjectComps();
     if (W > W0) G.ISLE_COMP = comp[towns.find(t => t.isle).spawn.y * W + towns.find(t => t.isle).spawn.x];
 
     // Furniture for every house, built by hand (no R()) so nothing else in the world moves.
@@ -2609,7 +2609,15 @@
         G.objects.push(o); G.objAt[y * W + x] = o; G.chunkObjs[((y / G.CH) | 0) * CWc + ((x / G.CH) | 0)].push(o);
       }
     });
+
+    // the player's home plot west of Idlemoor: open grass with a signpost. home.js builds the house on it
+    {
+      const P = G.HOME_PLOT, x = P.x + P.sign[0], y = P.y + P.sign[1];
+      const o = { id: G.objects.length, kind: 'home', type: 'sign', x, y, depleted: false, respawnAt: 0, block: true, seed: 0.5, comp: comp[y * W + x] };
+      G.objects.push(o); G.objAt[y * W + x] = o; G.chunkObjs[((y / G.CH) | 0) * CWc + ((x / G.CH) | 0)].push(o);
+    }
   };
+  G.HOME_PLOT = { x: 417, y: 369, w: 19, h: 15, sign: [11, 14] };
   G.DECOR = {
     bed: { name: 'Bed', ex: 'A cosy bed with a patchwork quilt. Not your bed, though.' },
     chest: { name: 'Chest', ex: 'A sturdy iron-banded chest. Locked tight.' },

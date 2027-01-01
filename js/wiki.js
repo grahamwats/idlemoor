@@ -56,6 +56,9 @@
     for (const [k, d] of drops.slice(0, 12)) { const m = G.MONSTERS[k]; add('⚔️ Drop', `${m.boss ? '👑 ' : ''}${esc(m.name)} (level ${m.lvl})`, `${pct(d.chance || 1)}${d.max > 1 ? `, ${d.min || 1}–${d.max} at a time` : ''}${spawnWhere(k) ? ' · ' + spawnWhere(k) : ''}`); }
     if (drops.length > 12) add('⚔️ Drop', `…and ${drops.length - 12} more monsters`);
     for (const q of G.QUESTS || []) if (q.reward && q.reward.items && q.reward.items[id]) add('📜 Quest', `Reward from ${esc(q.name)}`, `${q.diff} · start with ${esc(G.QUEST_GIVERS[q.giver].name)} in ${esc(G.QUEST_GIVERS[q.giver].town)}`);
+    if (it.cosmetic) add('🗺️ Treasure maps', `Sometimes in the chest at the end of a ${G.maps.GRADES[it.cosmetic].name} map`, 'Looks only');
+    if (it.tmap) add('🗺️ Treasure maps', `Monsters and gathering, level ${G.maps.GRADES[it.tmap].lo}${it.tmap === 'farthest' ? ' and up' : ' to ' + G.maps.GRADES[it.tmap].hi}`, 'A small chance each time');
+    if (it.mapchest) add('🗺️ Treasure maps', `The last step of a ${G.maps.GRADES[it.mapchest].name} map`, '');
     if (it.outfit) add('✨ Rare', `Turns up now and then while training ${sk(it.outfit)}`, 'One piece you don\'t own yet each time');
     if (G.market && G.market.tradable(id) && !G.SHOP.includes(id)) add('⚖️ Trade', 'Buy it from other traders at a trading post');
     return out;
@@ -88,6 +91,7 @@
     for (const r of rs.slice(0, 60))
       add('🔨 Make', `${sk(r.skill)} ${r.lvl}: ${r.out ? link(r.out, r.outQty) : esc(r.name)}`, `${Object.entries(r.inputs).map(([k, q]) => link(k, q)).join(' + ')} · ${r.station ? 'at ' + (STATION[r.station] || r.station) : 'anywhere'}`);
     if (rs.length > 60) add("🔨 Make", `…and ${rs.length - 60} more recipes`);
+    const home = G.home.usesOf(id); if (home) add('🏠 Home', ...home);
     for (const q of G.QUESTS || []) for (const s of q.steps || []) if (s.items && s.items[id]) add('📜 Quest', `${esc(q.name)}: hand in ${s.items[id]}`, esc(s.text || ''));
     if (id !== 'coins') add('🪙 Sell', `General store pays ${fmt(Math.floor(it.value / 2))} gp`, G.market && G.market.tradable(id) ? 'Can also be traded at a trading post' : '');
     return out;

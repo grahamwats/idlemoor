@@ -94,6 +94,7 @@
       else if (o.kind === 'tradepost') pois.push({ x: o.x, y: o.y, icon: '⚖️', col: '#c9a43a', minZ: 6, labelZ: 99, name: 'Trading post' });
       else if (o.kind === 'lodestone') pois.push({ x: o.x, y: o.y, icon: '🔷', col: '#5ab0ff', minZ: 1.2, labelZ: 99, name: `${o.town} lodestone`, lode: o.town });
       else if (o.kind === 'shrine') pois.push({ x: o.x, y: o.y, icon: '🙏', col: '#b0b8d0', minZ: 10, name: 'Shrine' });
+      else if (o.kind === 'home' && o.type === 'sign') pois.push({ x: o.x, y: o.y, icon: '🏠', col: '#c8823a', minZ: 3, labelZ: 7, name: 'Home plot' });
       else if (o.kind === 'workbench') pois.push({ x: o.x, y: o.y, icon: '🪚', col: '#a87a48', minZ: 10, name: 'Workbench' });
       else if (o.kind === 'stall') pois.push({ x: o.x, y: o.y, icon: G.STALLS[o.type].pick ? '👛' : '🦝', col: G.STALLS[o.type].c, minZ: 10, name: G.STALLS[o.type].pick ? `${G.STALLS[o.type].name} (pickpocket)` : G.STALLS[o.type].name });
       else if (o.kind === 'npc' && o.type === 'quest') pois.push({ x: o.x, y: o.y, icon: '❗', col: '#e8c14a', minZ: 6, labelZ: 10, name: G.QUEST_GIVERS[o.giver].name });

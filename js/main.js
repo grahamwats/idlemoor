@@ -21,7 +21,7 @@
     const bulk = acc > G.TICK_MS * 6;
     if (bulk && !snap && acc > 60000) {
       snap = { skills: Object.assign({}, G.player.skills), gained: Object.assign({}, G.bot.stats ? G.bot.stats.gained : {}),
-        trips: G.bot.stats ? G.bot.stats.trips : 0, kills: G.bot.stats ? G.bot.stats.kills : 0, log: G.clog.fresh.length, pets: G.pets.fresh.length, tasks: G.tasks.fresh.length };
+        trips: G.bot.stats ? G.bot.stats.trips : 0, kills: G.bot.stats ? G.bot.stats.kills : 0, log: G.clog.fresh.length, pets: G.pets.fresh.length, tasks: G.tasks.fresh.length, slay: G.player.slay.earned, slayRow: G.player.slay.done };
       snapMs = acc;
     }
     G.fastMode = bulk;
@@ -93,6 +93,7 @@
     if (save && save.newSkills) G.msg('New skills have arrived: Ranged, Prayer, Magic, Runecraft, Construction, Agility, Herblore, Thieving, Crafting, Fletching, Slayer, Hunter, Firemaking, Farming and Sailing! A starter kit is waiting in your bank. Board boats at any dock ⚓.', 'lvl');
     if (save && save.loreSkills) G.msg('Three new skills have arrived: Channelling 🔮, Excavation 🏺 and Tinkering ⚙️! Look for glimmers and dig sites outside every town, and a tinker\'s bench inside. A trowel is waiting in your bank.', 'lvl');
     if (save && save.newLog) { const t = G.clog.total(); G.msg(`A collection log has arrived 🏆! ${t.have} of ${t.all} entries were filled in from your quests and what you own. Open it with the 🏆 button or the C key.`, 'lvl'); }
+    if (save && save.newMaps) G.msg('Treasure maps have arrived 🗺️! Monsters and gathering sometimes turn up a weathered map. Read it, follow its steps, and dig.', 'lvl');
     if (save && save.newTasks) { const t = G.tasks.total(); G.msg(`Region tasks have arrived 🚩! Every land has a list, with a local perk for each tier. ${t.have} of ${t.all} are done already. Open them with the 🚩 button or the T key.`, 'lvl'); }
     if (save && save.movedWorld) G.msg('The world has grown! You arrive in Idlemoor with your levels, items and bank intact. Open the map (M) to explore.', 'lvl');
 

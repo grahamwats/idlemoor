@@ -100,7 +100,7 @@
     const p = {
       x: G.SPAWN.x, y: G.SPAWN.y, px: G.SPAWN.x, py: G.SPAWN.y, dir: 'down', hp: 10, skills,
       inv: new Array(28).fill(null), equip: { weapon: 'bronze_sword', head: null, body: null, legs: null, shield: null, ammo: null, cape: null, neck: null, hands: null, feet: null, ring: null }, ammoQty: 0, coins: 0,
-      prayer: 1, prayers: [], boosts: {}, slayer: null, spell: 'auto', clog: { c: {}, f: {} }, tasks: { c: {}, d: {} }, pets: { have: {}, out: null }, stunUntil: 0, sailing: null, lodestones: [], teleporting: null, toolbelt: [], offers: [], lastFoe: null, tut: G.tutorial.fresh(),
+      prayer: 1, prayers: [], boosts: {}, slayer: null, slay: G.slayer.fresh(), spell: 'auto', clog: { c: {}, f: {} }, tasks: { c: {}, d: {} }, maps: G.maps.empty(), pets: { have: {}, out: null }, stunUntil: 0, sailing: null, lodestones: [], teleporting: null, toolbelt: [], offers: [], lastFoe: null, tut: G.tutorial.fresh(),
       bank: { bread: 10, coins: 100 }, path: [], action: null, actionTimer: 0, attackTimer: 0, eatCd: 0,
       style: 'accurate', retaliate: true, splats: [], lastHit: -999, swingAt: 0,
     };
@@ -109,6 +109,7 @@
     G.invAdd('bread', 4); G.invAdd('coins', 50);
     const X = G.STARTER_EXTRAS;
     if (X) { for (const [id, q] of X.inv) G.invAdd(id, q); for (const id in X.bank) p.bank[id] = (p.bank[id] || 0) + X.bank[id]; }
+    p.home = G.home.empty(); G.home.apply();   // clears any house an earlier character built
     return p;
   };
 
@@ -433,7 +434,9 @@
   };
   // ---- lodestones: visit a town's lodestone once to attune it, then teleport there for free
   const LODE_TICKS = 6;
-  G.lodeActive = name => G.player.lodestones.includes(name) || (G.TOWNS.find(t => t.start) || G.TOWNS[0]).name === name;  // home is always attuned
+  // a town's lodestone, or the one in the player's own hall (home.js)
+  const lodeTown = name => G.TOWNS.find(t => t.name === name) || G.home.lode(name);
+  G.lodeActive = name => !!G.home.lode(name) || G.player.lodestones.includes(name) || (G.TOWNS.find(t => t.start) || G.TOWNS[0]).name === name;  // home is always attuned
   G.activateLode = (o, opts = {}) => {
     const p = G.player;
     if (G.lodeActive(o.town)) return false;
@@ -443,7 +446,7 @@
     return true;
   };
   G.lodeTeleport = (name, opts = {}) => {
-    const p = G.player, tw = G.TOWNS.find(t => t.name === name);
+    const p = G.player, tw = lodeTown(name);
     if (!tw || !G.lodeActive(name)) { G.msg(`You haven't attuned to the ${name} lodestone yet. Visit it first.`); return false; }
     if (p.sailing) { G.msg("You can't teleport while at sea."); return false; }
     p.action = null; p.path = [];
@@ -455,8 +458,9 @@
     const p = G.player, t = p.teleporting;
     if (p.path.length || p.action) { p.teleporting = null; if (!G.fastMode) G.msg('Your teleport was interrupted.'); return false; }
     if (--t.left > 0) return true;
-    const tw = G.TOWNS.find(x => x.name === t.to);
+    const tw = lodeTown(t.to);
     p.teleporting = null;
+    if (!tw) return true;
     p.x = p.px = tw.spawn.x; p.y = p.py = tw.spawn.y;
     for (const m of G.monsters) if (m.target === p) m.target = null;
     if (!G.fastMode) G.msg(`You arrive at the ${tw.name} lodestone.`);
@@ -490,16 +494,6 @@
     G.takeRunes(sp.runes); G.invRemove(x.id, 1); G.invAdd('coins', Math.max(1, Math.floor(it.value * sp.rate)));
     G.addXp('magic', sp.xp); if (!G.fastMode) G.msg(`The ${it.name.toLowerCase()} turns into ${Math.max(1, Math.floor(it.value * sp.rate))} coins.`);
     return true;
-  };
-  // ---- slayer
-  G.slayerAssign = () => {
-    const p = G.player, cb = G.combatLevel(), present = new Set(G.SPAWNS.map(z => z.type));
-    let c = Object.keys(G.MONSTERS).filter(k => present.has(k) && !G.MONSTERS[k].boss && !G.MONSTERS[k].isle && !G.MONSTERS[k].realm && !G.MONSTERS[k].deep && !G.MONSTERS[k].north && !G.MONSTERS[k].east && !G.MONSTERS[k].west && G.MONSTERS[k].lvl <= cb * 1.4 + 4 && G.MONSTERS[k].lvl >= Math.min(cb * 0.35, 20));
-    if (!c.length) c = ['hen'];
-    const type = c[Math.floor(Math.random() * c.length)], n = G.randInt(15, 35);
-    p.slayer = { type, left: n, total: n };
-    G.msg(`Slayer task: kill ${n} ${G.plural(G.MONSTERS[type].name)}.`, 'lvl');
-    return p.slayer;
   };
   // ---- sailing
   const seaG = new Float32Array(W * H), seaFrom = new Int32Array(W * H), seaSeen = new Uint32Array(W * H), seaClosed = new Uint32Array(W * H);
@@ -643,6 +637,7 @@
         if (err) { say(err); return false; }
         action = { type: 'gather', obj: o }; break;
       }
+      case 'home': action = { type: 'home', obj: o }; break;
       case 'bank': action = { type: 'bank', obj: o, cb: opts.cb }; break;
       case 'shop': action = { type: 'shop', obj: o, cb: opts.cb }; break;
       default: action = { type: 'station', obj: o, recipe: opts.recipe || null, count: opts.count || 0 };
@@ -698,7 +693,7 @@
       const L = G.lvl(skill);
       const pr = Math.min(0.95, d.rate * (1 + (L - d.lvl) * 0.03) * (0.7 + 0.15 * tool.toolTier) * G.outfitSpeed(skill));
       if (Math.random() < pr) {
-        G.gainItem(prod); G.addXp(skill, d.xp); G.onGain(prod, 1); G.clog.act('skill:' + skill); G.clog.find('skill:' + skill, prod); G.outfitRoll(skill);
+        G.gainItem(prod); G.addXp(skill, d.xp); G.onGain(prod, 1); G.clog.act('skill:' + skill); G.clog.find('skill:' + skill, prod); G.outfitRoll(skill); G.maps.gather(skill, d.lvl);
         say(isTree ? `You get some ${G.ITEMS[prod].name.toLowerCase()}.` : `You manage to mine some ${G.ITEMS[prod].name.toLowerCase()}.`);
         if (!isTree && Math.random() < G.GEM_CHANCE && G.invFree() > 0) {
           let r = Math.random(), gem = G.GEM_TABLE[0][0];
@@ -717,7 +712,7 @@
         const f = G.FISH[k];
         if (Math.random() < Math.min(0.9, f.rate * (1 + (L - f.lvl) * 0.02) * G.outfitSpeed('fishing'))) {
           if (s.bait) G.invRemove(s.bait, 1);
-          G.invAdd('raw_' + k); G.addXp('fishing', f.xp); G.onGain('raw_' + k, 1); G.clog.act('skill:fishing'); G.clog.find('skill:fishing', 'raw_' + k); G.outfitRoll('fishing');
+          G.invAdd('raw_' + k); G.addXp('fishing', f.xp); G.onGain('raw_' + k, 1); G.clog.act('skill:fishing'); G.clog.find('skill:fishing', 'raw_' + k); G.outfitRoll('fishing'); G.maps.gather('fishing', f.lvl);
           say(`You catch some ${f.name.toLowerCase()}.`);
           break;
         }
@@ -730,7 +725,7 @@
       if (Math.random() < Math.min(0.95, (0.35 + (L - d.lvl) * 0.02) * G.outfitSpeed('hunter'))) {
         G.clog.act('skill:hunter');
         for (const [id, mn, mx] of d.loot) { if (!G.canAdd(id)) continue; const q = G.randInt(mn, mx); G.clog.find('skill:hunter', id, G.invAdd(id, q)); G.onGain(id, q); }
-        G.addXp('hunter', d.xp); G.outfitRoll('hunter'); say('You catch something in your trap!');
+        G.addXp('hunter', d.xp); G.outfitRoll('hunter'); G.maps.gather('hunter', d.lvl); say('You catch something in your trap!');
         deplete(o, d.respawn); p.action = null;
       } else say('Your trap comes up empty. You reset it.');
     } else if (G.GATHER_EXT && G.GATHER_EXT[o.kind]) {
@@ -828,7 +823,7 @@
     m.respawnAt = G.tickCount + m.d.respawn;
     G.clog.act('mob:' + m.type);
     for (const dr of m.d.drops) {
-      if (Math.random() >= dr.chance) continue;
+      if (Math.random() >= G.slayer.dropChance(m.type, dr)) continue;
       // big monsters drop piles of ordinary items as banknotes (one stack instead of a pile)
       const n = G.randInt(dr.min || 1, dr.max || 1), note = (dr.noted || (n > 1 && m.d.lvl >= 60)) && G.noteOf(dr.id);
       G.spawnGround(note || dr.id, n, m.x, m.y, true); G.clog.find('mob:' + m.type, dr.id, n);
@@ -836,18 +831,14 @@
     if (G.bot.active && !G.bot.paused) G.bot.stats.kills++;
     if (G.player.lastFoe && G.player.lastFoe.m === m) G.player.lastFoe.kills++;
     G.killCredit(m.type);
+    G.maps.drop(m);
     const p = G.player;
     if (p.action && p.action.mon === m) p.action = null;
   }
   // what a kill counts towards: quests and the slayer task
   G.killCredit = type => {
     if (G.questKill) G.questKill(type);
-    const st = G.player.slayer, hp = G.MONSTERS[type].hp;
-    if (st && st.type === type && st.left > 0) {
-      st.left--; G.addXp('slayer', hp);
-      if (st.isle) G.addXp('slayer', hp);   // island tasks: double XP
-      if (st.left === 0) { G.addXp('slayer', hp * (st.isle ? 10 : 5)); G.msg('Slayer task complete! Visit a slayer master for a new one.', 'lvl'); }
-    }
+    G.slayer.kill(type);
   };
   function monsterHit(m) {
     const p = G.player, d = m.d;
@@ -972,7 +963,7 @@
     if (!a.started) { a.started = true; p.actionTimer = 2; return; }
     if (p.actionTimer > 0) return;
     p.actionTimer = 3;
-    G.invAdd(o.crop); G.onGain(o.crop, 1); G.clog.act('skill:farming'); G.clog.find('skill:farming', o.crop); G.addXp('farming', c.harvestXp);
+    G.invAdd(o.crop); G.onGain(o.crop, 1); G.clog.act('skill:farming'); G.clog.find('skill:farming', o.crop); G.addXp('farming', c.harvestXp); G.maps.gather('farming', c.lvl);
     if (--o.left <= 0) { o.crop = null; o.growLeft = 0; say('You harvest the last of the crop.'); p.action = null; }
   }
   function playerTick() {
@@ -1020,7 +1011,7 @@
         if (G.canAdd(gi.id)) {
           const n = G.invAdd(gi.id, gi.qty);
           gi.qty -= n; if (gi.qty <= 0) G.ground.splice(G.ground.indexOf(gi), 1);
-          G.onGain(gi.id, n);
+          G.onGain(gi.id, n); G.maps.taken(gi);
         } else if (!a.silent) G.msg("You don't have enough inventory space.");
         p.action = null;
       } else if (!p.path.length) {
@@ -1061,6 +1052,7 @@
       case 'npc': p.action = null; if (a.cb) a.cb(); else if (o.type === 'quest') G.ui.openQuestGiver(o); else G.ui.openSlayer(o); return;
       case 'lodestone': p.action = null; G.activateLode(o); G.ui.openLodestones(); return;
       case 'tradepost': p.action = null; G.ui.openMarket(o); return;
+      case 'home': p.action = null; G.home.use(o); return;
       case 'farm': G.inGather = true; try { farmStep(a); } finally { G.inGather = false; } return;
       case 'gather':
         if (o.depleted) { p.action = null; return; }
@@ -1087,7 +1079,7 @@
   G.step = function () {
     G.tickCount++;
     G.botTick();
-    playerTick(); lodeCheck();
+    playerTick(); lodeCheck(); G.home.tick();
     if (G.marketTick) G.marketTick();
     monstersTick();
     for (let i = G.depleted.length - 1; i >= 0; i--) {
@@ -1115,7 +1107,7 @@
     const data = {
       v: 1, world: G.WORLD_VERSION, savedAt: Date.now() - (B.active && !B.paused ? G.backlog || 0 : 0),   /* time not caught up on yet still counts next time */ offline: G.offlineEnabled !== false,
       player: { x: p.sailing ? G.DOCKS[p.sailing.to].land.x : p.x, y: p.sailing ? G.DOCKS[p.sailing.to].land.y : p.y, hp: p.hp, skills: p.skills, inv: p.inv, equip: p.equip, ammoQty: p.ammoQty, coins: p.coins, bank: p.bank,
-        style: p.style, retaliate: p.retaliate, prayer: p.prayer, slayer: p.slayer, spell: p.spell, lodestones: p.lodestones, toolbelt: p.toolbelt, offers: p.offers, boxes: G.boxes(), quests: p.quests || {}, qtrack: p.qtrack || null, courierOff: !!p.courierOff, clog: p.clog, goals: p.goals, pets: p.pets, tasks: p.tasks, tut: p.tut },
+        style: p.style, retaliate: p.retaliate, prayer: p.prayer, slayer: p.slayer, slay: p.slay, maps: p.maps, spell: p.spell, lodestones: p.lodestones, home: p.home, toolbelt: p.toolbelt, offers: p.offers, boxes: G.boxes(), quests: p.quests || {}, qtrack: p.qtrack || null, courierOff: !!p.courierOff, clog: p.clog, goals: p.goals, pets: p.pets, tasks: p.tasks, tut: p.tut },
       patches: G.PATCHES.map(o => o.crop ? [o.crop, o.growLeft, o.left] : 0), speed: G.speed || 1, skills24: true, skills27: true,
       bot: { active: B.active, paused: B.paused, task: B.task, stats: B.stats, queue: B.queue, qi: B.qi, loop: B.loop, useLodes: B.useLodes, autoGear: B.autoGear },
     };
@@ -1135,6 +1127,7 @@
     for (const k in p.equip) if (s.equip && G.ITEMS[s.equip[k]]) p.equip[k] = s.equip[k];
     p.bank = {};
     for (const id in s.bank || {}) if (G.ITEMS[id] && s.bank[id] > 0) p.bank[id] = s.bank[id];
+    p.home = G.home.load(s.home, p); G.home.apply();   // older saves have none. Before the position, which may be indoors, and the patches, which may include the garden's
     if (data.world === G.WORLD_VERSION && G.walkable(s.x, s.y)) { p.x = p.px = s.x; p.y = p.py = s.y; }
     else data.movedWorld = true;
     p.hp = Math.max(1, Math.min(G.maxHp(), s.hp || G.maxHp()));
@@ -1142,6 +1135,7 @@
     p.ammoQty = p.equip.ammo ? Math.max(0, s.ammoQty | 0) : 0; if (!p.ammoQty) p.equip.ammo = null;
     p.prayer = Math.min(G.lvl('prayer'), typeof s.prayer === 'number' ? s.prayer : G.lvl('prayer'));
     p.slayer = s.slayer && G.MONSTERS[s.slayer.type] ? s.slayer : null;
+    p.slay = G.slayer.load(s.slay);   // older saves have none: points start at 0
     p.spell = s.spell && (s.spell === 'auto' || G.SPELL_BY_ID[s.spell]) ? s.spell : 'auto';
     p.lodestones = (s.lodestones || []).filter(n => G.TOWNS.some(t => t.name === n));
     p.boxes = { wood: {}, ore: {} };
@@ -1158,6 +1152,7 @@
     p.pets = G.pets.load(s.pets);   // older saves have none: no companion has joined you yet
     p.tasks = G.tasks.load(s.tasks, data);   // older saves have none: quests, lodestones and recorded kills are filled in. Needs p.clog and p.quests
     p.tut = G.tutorial.load(s.tut);   // older saves have none: no tutorial for players who already know the game
+    p.maps = G.maps.load(s.maps, data);   // older saves have none
     (data.patches || []).forEach((v, i) => { const o = G.PATCHES[i]; if (o && v && G.CROPS[v[0]]) { o.crop = v[0]; o.growLeft = v[1]; o.left = v[2]; } });
     G.speed = [1, 2, 3, 4, 5, 10].includes(data.speed) ? data.speed : 1;
     if (!data.skills24 && G.STARTER_EXTRAS) { for (const [id, q] of G.STARTER_EXTRAS.inv) p.bank[id] = (p.bank[id] || 0) + q; for (const id in G.STARTER_EXTRAS.bank) p.bank[id] = (p.bank[id] || 0) + G.STARTER_EXTRAS.bank[id]; data.newSkills = true; }

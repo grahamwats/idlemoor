@@ -183,6 +183,7 @@
       case 'tradepost': return 'Trading post';
       case 'gate': return `${o.guild.name} gate`;
       case 'decor': return G.DECOR[o.type].name;
+      case 'home': return G.home.nameOf(o);
       default: return STATION_NAME[o.kind];
     }
   };
@@ -210,6 +211,7 @@
       case 'lodestone': return G.lodeActive(o.town) ? `The ${o.town} lodestone hums with power. Use it (or press L anywhere) to teleport to any lodestone you've attuned.` : `A dormant lodestone. Step close to attune it, then teleport back here from anywhere.`;
       case 'fire': return 'A warm fire. You can cook raw food on it.';
       case 'decor': return G.DECOR[o.type].ex;
+      case 'home': return G.home.examine(o);
       case 'workbench': return 'Tan hides, saw planks, build furniture and craft staves here.';
       case 'shrine': return 'Pray here to recharge your prayer points, or offer bones for extra Prayer XP.';
     }
@@ -228,6 +230,7 @@
       let verb = o.kind === 'fish' ? G.SPOTS[o.type].verb : o.kind === 'stall' && G.STALLS[o.type].pick ? 'Pickpocket' : VERB[o.kind];
       const name = objName(o);
       if (o.kind === 'patch') verb = !o.crop ? 'Plant' : o.growLeft > 0 ? 'Inspect' : 'Harvest';
+      if (o.kind === 'home') verb = G.home.verb(o);
       if (o.kind === 'npc') verb = o.type === 'quest' ? 'Talk to' : 'Get task from';
       if (o.kind === 'patch' && o.crop && o.growLeft > 0) out.push({ label: `Inspect ${name}`, html: `Inspect <span class="obj">${esc(name)}</span>`, manual: false, fn: () => G.msg(objExamine(o)) });
       else if (!(o.depleted && o.kind === 'tree') && o.kind !== 'decor') out.push({ label: `${verb} ${name}`, html: `${verb} <span class="obj">${esc(name)}</span>`, fn: () => G.interact(o) });
@@ -316,6 +319,7 @@
         opts.push({ html: `Sell 1 ${nm} (${U.sellPrice(x.id)} gp)`, manual: false, fn: () => U.sell(i, 1) });
         opts.push({ html: `Sell all ${nm}`, manual: false, fn: () => U.sell(i, Infinity) });
       } else {
+        const use = G.maps.use(x.id); if (use) opts.push({ html: `${use.verb} ${nm}`, manual: false, fn: use.fn });
         if (it.food) opts.push({ html: `Eat ${nm}`, manual: false, fn: () => G.eat(i) });
         if (it.bury) opts.push({ html: `Bury ${nm}`, manual: false, fn: () => G.bury(i) });
         if (it.potion) opts.push({ html: `Drink ${nm}`, manual: false, fn: () => G.drink(i) });
@@ -341,6 +345,7 @@
     if (it.mdmg) bits.push(`Magic damage +${it.mdmg}%.`);
     if (it.macc && !it.magic) bits.push(`Magic accuracy +${it.macc}.`);
     if (it.unique) bits.push('A rare boss drop.');
+    if (it.about) bits.push(it.about);
     if (it.outfit) bits.push(`Part of the ${G.OUTFITS[it.outfit].name} outfit: boosts ${G.SKILL_INFO[it.outfit].name} success and XP.`);
     if (it.box) bits.push(`Holds up to ${it.cap} each of ${it.holds.map(h => G.ITEMS[h].name.toLowerCase()).join(', ')}. While it's in your inventory, gathered ${it.box === 'wood' ? 'logs' : 'ores'} go straight into it. Banking empties it into your bank.`);
     if (it.def) bits.push(`Defence +${it.def}.`);
@@ -422,6 +427,7 @@
       else L(cur ? `Compared with your <b>${esc(cur.name)}</b>` : `Nothing in your ${SLOT_NAME[it.slot].toLowerCase()} slot now`, 'tt-dim');
     }
     if (it.outfit) L(G.outfitText(id));
+    if (it.about) L(esc(it.about), 'tt-dim');
     if (it.gizmo) L(G.gizmoText(id));
     if (it.courier) L(G.courierText());
     if (it.food) L(`Heals <b>${it.food}</b> HP`);
@@ -468,8 +474,9 @@
     document.addEventListener('mouseleave', hide);
   };
   U.useItem = i => {
-    const x = G.player.inv[i], it = G.ITEMS[x.id];
-    if (it.food) G.eat(i);
+    const x = G.player.inv[i], it = G.ITEMS[x.id], use = G.maps.use(x.id);
+    if (use) use.fn();
+    else if (it.food) G.eat(i);
     else if (it.bury) G.bury(i);
     else if (it.potion) G.drink(i);
     else if (it.slot) G.equipSlot(i);
@@ -561,9 +568,10 @@
         }
       },
       slayer: () => {
-        add(1, { emoji: '💀' }, 'Get slayer tasks from a slayer master', 'Found in Idlemoor, Sunhaven and Frosthaven. Which monsters you get depends on your combat level, not your Slayer level', 'perk');
+        add(1, { emoji: '💀' }, 'Get slayer tasks from a slayer master', 'Found in Idlemoor, Sunhaven and Frosthaven. Choose a short, normal or long task. Which monsters you are offered depends on your combat level, not your Slayer level', 'perk');
         add(50, { emoji: '🏝️' }, 'Island slayer tasks', 'Warden Kestrel in Heartwood, on Thalvaren, gives tasks on the island\'s monsters for double Slayer XP (also needs combat level 60)', 'perk');
-        add(1, { emoji: '🎯' }, 'Earn Slayer XP for every assigned kill', 'Plus a bonus of 5× the monster\'s HP when the task is complete', 'perk');
+        add(1, { emoji: '🎯' }, 'Earn Slayer XP for every assigned kill', 'Plus a bonus when the task is complete: 5× the monster\'s HP for a normal task, half that for a short one and double for a long one', 'perk');
+        add(1, { emoji: '🏅' }, 'Earn slayer points for finished tasks', 'Masters in harder lands pay more, and every tenth task in a row pays a bonus. Spend them on the Rewards tab of any slayer master', 'perk');
       },
     };
     if (T[s]) T[s]();
@@ -636,7 +644,7 @@
       <button id="belt-all" class="belt-btn">🧰 Add all tools from inventory</button>
       <div class="hint">Tools on your toolbelt work as if you were carrying them but use no inventory space, and stay with you when you bank or die. Right-click (or hold) a tool in your inventory to add it, or click one here to take it back out.</div>
       ${Object.keys(p.boosts).length ? `<div class="sect">Potion boosts</div><div class="bon">${Object.entries(p.boosts).map(([k, v]) => `<div>${G.SKILL_INFO[k].icon} ${G.SKILL_INFO[k].name} <b>+${v}</b></div>`).join('')}</div>` : ''}
-      ${p.slayer && p.slayer.left > 0 ? `<div class="sect">Slayer task</div><div class="hint">Kill ${p.slayer.left} more ${esc(G.MONSTERS[p.slayer.type].name.toLowerCase())}s (${p.slayer.total - p.slayer.left}/${p.slayer.total}).</div>` : ''}`;
+      ${U.slayerPanel()}`;
     U.renderFoe();   // fill the enemy box straight away, so redrawing the tab never makes it blink
   };
   // most recent enemy you attacked: its stats, and how you match up (shown while the fight is recent)
@@ -833,7 +841,7 @@
   const CAT_ORDER = Object.fromEntries(BANK_CATS.map(([k], i) => [k, i]));
   const SHAPE_CAT = {
     ore: 'ores', bar: 'ores', tips: 'ores', nails: 'ores',
-    log: 'wood', plank: 'wood', shaft: 'wood', chair: 'wood', table: 'wood', shelf: 'wood',
+    log: 'wood', plank: 'wood', shaft: 'wood', chair: 'wood', table: 'wood', shelf: 'wood', bed: 'wood', rug: 'wood', plant: 'wood', candle: 'wood', chest: 'wood', clock: 'wood',
     hide: 'crafting', cloth: 'crafting', feather: 'crafting',
     herb: 'herbs', potion: 'herbs', seed: 'herbs', vial: 'herbs',
     rune: 'runes', shard: 'runes', gem: 'jewellery',
@@ -1119,18 +1127,12 @@
     $('#modal-body').innerHTML = `<div class="routes">${towns.map(t => { const on = G.lodeActive(t.name);
       return `<div class="route ${on ? '' : 'locked'}">${on ? '🔷' : '🔒'}<div class="rd"><b>${esc(t.name)}</b>
       <small>${on ? (here === t ? 'You are here' : `${Math.round(Math.hypot(t.cx - p.x, t.cy - p.y))} tiles away`) : 'Not attuned: visit this town\'s lodestone first'}</small></div>
-      <button data-town="${esc(t.name)}" ${on && here !== t ? '' : 'disabled'}>Teleport</button></div>`; }).join('')}</div>
+      <button data-town="${esc(t.name)}" ${on && here !== t ? '' : 'disabled'}>Teleport</button></div>`; }).join('')}${G.home.lodeRow()}</div>
       <div class="hint">${n} of ${towns.length} lodestones attuned. Walk into a town square to attune its lodestone. Teleporting is free and takes a few seconds; moving cancels it. Press <b>L</b> to open this anywhere.</div>`;
     $('#modal-body').querySelector('.routes').onclick = e => {
       const b = e.target.closest('button[data-town]'); if (!b) return;
       U.closeModal(); U.manual(); G.lodeTeleport(b.dataset.town);
     };
-  };
-  U.openSlayer = obj => {
-    const p = G.player;
-    if (p.slayer && p.slayer.left > 0) G.msg(`You're still on a task: kill ${p.slayer.left} more ${G.plural(G.MONSTERS[p.slayer.type].name)}.`);
-    else G.slayerAssign(obj);
-    G.dirty.gear = true;
   };
   U.showAwaySummary = (snap, ms) => {
     const p = G.player, rows = [];
@@ -1151,6 +1153,7 @@
       ${G.clog.freshHtml(snap.log || 0)}
       ${G.pets.freshHtml(snap.pets || 0)}
       ${G.tasks.freshHtml(snap.tasks || 0)}
+      ${p.slay.earned > snap.slay ? `<p>💀 Slayer tasks finished: <b>${fmt(p.slay.done - snap.slayRow)}</b> · slayer points: <b>+${fmt(p.slay.earned - snap.slay)}</b></p>` : ''}
       ${B.stats ? `<p class="muted">Bank trips: ${B.stats.trips - (snap.trips || 0)} · Kills: ${B.stats.kills - (snap.kills || 0)}</p>` : ''}
       <p class="muted">Status: ${esc(B.active ? (B.paused ? 'paused' : B.status) : B.status)}</p>`;
   };
@@ -1200,6 +1203,8 @@
         <label class="tog"><input type="checkbox" id="a-loop"><span class="sw"></span><span><b>Loop the queue</b><small>Keep finished tasks and start again from the top</small></span></label>
         <label class="tog"><input type="checkbox" id="a-lodes"><span class="sw"></span><span><b>Use lodestones</b><small>Teleport when it's much quicker than walking or sailing</small></span></label>
         <label class="tog"><input type="checkbox" id="a-gear"><span class="sw"></span><span><b>Auto-equip best gear</b><small>Wear your best armour after banking, and the best weapon for combat targets</small></span></label>
+        <div class="field slpref"><label for="a-slay">Slayer tasks</label><select id="a-slay"><option value="short">Prefer short</option><option value="normal">Normal</option><option value="long">Prefer long</option></select></div>
+        <div class="hint slpref">The size the bot takes from a slayer master. It never spends slayer points.</div>
       </div>
       <div id="a-stats" class="acard"></div>
       <details class="ahelp"><summary>How automation works</summary>
@@ -1222,6 +1227,7 @@
     $('#a-loop').checked = G.bot.loop; $('#a-loop').onchange = e => { G.bot.loop = e.target.checked; };
     $('#a-gear').checked = G.bot.autoGear; $('#a-gear').onchange = e => { G.bot.autoGear = e.target.checked; };
     $('#a-lodes').checked = G.bot.useLodes; $('#a-lodes').onchange = e => { G.bot.useLodes = e.target.checked; };
+    $('#a-slay').value = G.player.slay.pref; $('#a-slay').onchange = e => { G.player.slay.pref = e.target.value; };
     $('#a-queue').onclick = e => {
       const b = e.target.closest('button[data-q]'); if (!b) return;
       const B = G.bot, i = +b.dataset.i, q = B.queue;
@@ -1289,7 +1295,7 @@
         return { lvl: r.req, skill: 'sailing', rows: [`${r.xp} Sailing XP a voyage · ${r.dist} tiles`, `Fare ${r.fare} gp each way`, `About ${Math.round(G.bot.sailRate(r) * 60000 / G.TICK_MS)} XP a minute at your level`], where: `${A.name} (${near(A).name}) and ${Bd.name} (${near(Bd).name})` }; }
       case 'firemaking': { const [lv, xp] = G.FIRE_LOGS[id]; return { lvl: lv, skill: type, icon: id, rows: [`${xp} XP per log`, `You own ${fmt(have(id))}`] }; }
       case 'farming': { const c = G.CROPS[id]; return { lvl: c.lvl, skill: type, icon: id, rows: [`Grows in ${fmtTime(c.grow)}`, `${c.plantXp} XP to plant, ${c.harvestXp} XP per harvest`, `Yield ${c.yield[0]}–${c.yield[1]} · ${fmt(have(id + '_seed'))} seeds owned`] }; }
-      case 'combat': { if (id === 'slayer') return { rows: ['A slayer master picks your target', 'Bonus Slayer XP per task'] };
+      case 'combat': { if (id === 'slayer') return { rows: ['The bot picks a task from a slayer master', 'Bonus Slayer XP and slayer points per task'] };
         const d = G.MONSTERS[id], n = G.SPAWNS.filter(z => z.type === id).length;
         return { lvl: d.lvl, combat: true, rows: [`${d.hp} HP · max hit ${d.maxHit}${d.aggressive ? ' · aggressive' : ''}${d.boss ? ' · boss' : ''}`], out: (d.drops || []).filter(x => x.id !== 'coins').slice(0, 6).map(x => x.id), where: n ? `${n} area${n > 1 ? 's' : ''} in the world` : 'Not found in the world' }; }
       case 'quest': { if (id === 'all') return { rows: ['Works through every quest it can do'] };

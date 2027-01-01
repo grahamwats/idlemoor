@@ -85,22 +85,8 @@
   ];
 
   // ------------------------------------------------------------ slayer: the Southmoor master hands out Sunderlands tasks
-  const prevAssign = G.slayerAssign;
-  G.slayerAssign = master => {
-    if (!(master && master.deep)) return prevAssign(master);
-    const p = G.player, cb = G.combatLevel();
-    if (G.lvl('slayer') < 75 || cb < 90) {
-      G.msg('Huntress Vey looks you over: "Slayer 75 and combat level 90. Until then, something gentler."', 'bad');
-      return prevAssign(master);
-    }
-    const present = new Set(G.SPAWNS.map(z => z.type));
-    let c = Object.keys(G.MONSTERS).filter(k => G.MONSTERS[k].deep && !G.MONSTERS[k].boss && present.has(k) && G.MONSTERS[k].lvl <= cb * 1.3 + 8);
-    if (!c.length) c = ['tusker'];
-    const type = c[Math.floor(Math.random() * c.length)], n = G.randInt(20, 40);
-    p.slayer = { type, left: n, total: n, isle: true };   // (isle: the bigger, double-XP kind of task)
-    G.msg(`Sunderlands slayer task: kill ${n} ${G.plural(G.MONSTERS[type].name)}. (These tasks give double Slayer XP.)`, 'lvl');
-    return p.slayer;
-  };
+  G.slayer.LISTS.deep = { land: 'the Sunderlands', pay: 18, kills: [20, 40], slayer: 75, cb: 90, xp2: true, reach: cb => cb * 1.3 + 8, first: 'tusker',
+    no: 'Huntress Vey looks you over: "Slayer 75 and combat level 90. Until then, something gentler."' };
 
   // ------------------------------------------------------------ quest givers
   Object.assign(G.QUEST_GIVERS, {

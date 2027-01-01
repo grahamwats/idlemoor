@@ -97,22 +97,8 @@
   ];
 
   // ------------------------------------------------------------ slayer: the Northwatch master hands out Rimewild tasks
-  const prevAssign = G.slayerAssign;
-  G.slayerAssign = master => {
-    if (!(master && master.north)) return prevAssign(master);
-    const p = G.player, cb = G.combatLevel();
-    if (G.lvl('slayer') < 55 || cb < 80) {
-      G.msg('Warden Skarde shakes her head: "Slayer 55 and combat level 80, then come back."', 'bad');
-      return prevAssign(master);
-    }
-    const present = new Set(G.SPAWNS.map(z => z.type));
-    let c = Object.keys(G.MONSTERS).filter(k => G.MONSTERS[k].north && !G.MONSTERS[k].boss && present.has(k) && G.MONSTERS[k].lvl <= cb * 1.3 + 8);
-    if (!c.length) c = ['rimeboar'];
-    const type = c[Math.floor(Math.random() * c.length)], n = G.randInt(20, 40);
-    p.slayer = { type, left: n, total: n, isle: true };   // (isle: the bigger, double-XP kind of task)
-    G.msg(`Rimewild slayer task: kill ${n} ${G.plural(G.MONSTERS[type].name)}. (These tasks give double Slayer XP.)`, 'lvl');
-    return p.slayer;
-  };
+  G.slayer.LISTS.north = { land: 'the Rimewild', pay: 14, kills: [20, 40], slayer: 55, cb: 80, xp2: true, reach: cb => cb * 1.3 + 8, first: 'rimeboar',
+    no: 'Warden Skarde shakes her head: "Slayer 55 and combat level 80, then come back."' };
 
   // ------------------------------------------------------------ quest givers
   Object.assign(G.QUEST_GIVERS, {

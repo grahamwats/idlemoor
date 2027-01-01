@@ -214,7 +214,20 @@
     ['yew_desk', 'Yew desk', 72, 700, { yew_plank: 5 }, 'table', '#8a4a28'],
     ['elder_harp', 'Elder harp', 80, 900, { elder_plank: 4 }, 'shelf', '#7a5aa8'],
     ['elder_throne', 'Elder throne', 88, 1200, { elder_plank: 6 }, 'chair', '#7a5aa8'],
+    // pieces for the player's home (home.js), at the levels in between
+    ['plank_bed', 'Plank bed', 4, 80, { plank: 3, nails: 2 }, 'bed', '#c8a46a'],
+    ['hide_rug', 'Hide rug', 11, 95, { plank: 2, leather: 2 }, 'rug', '#a87a4a'],
+    ['candle_stand', 'Candle stand', 18, 110, { plank: 3, bronze_bar: 1 }, 'candle', '#c8a46a'],
+    ['potted_fern', 'Potted fern', 23, 140, { oak_plank: 2, nails: 4 }, 'plant', '#a8783a'],
+    ['oak_bed', 'Oak bed', 31, 215, { oak_plank: 4, leather: 1 }, 'bed', '#a8783a'],
+    ['oak_chest', 'Oak chest', 39, 270, { oak_plank: 4, iron_bar: 1 }, 'chest', '#a8783a'],
+    ['maple_lantern', 'Maple lantern', 48, 370, { maple_plank: 4, steel_bar: 1 }, 'candle', '#c06a30'],
+    ['maple_planter', 'Maple planter', 56, 455, { maple_plank: 5, nails: 5 }, 'plant', '#c06a30'],
+    ['gilded_rug', 'Gilded rug', 61, 500, { yew_plank: 3, leather: 3, gold_bar: 1 }, 'rug', '#8a3a4a'],
+    ['yew_bed', 'Yew bed', 68, 620, { yew_plank: 5 }, 'bed', '#8a4a28'],
+    ['elder_clock', 'Elder clock', 76, 800, { elder_plank: 4 }, 'clock', '#7a5aa8'],
   ];
+  G.FURNITURE = FURN.map(f => f[0]);   // home.js says where each piece can stand
   for (const [id, name, lvl, xp, inputs, shape, c] of FURN) {
     const v = Object.entries(inputs).reduce((a, [k, q]) => a + G.ITEMS[k].value * q, 0);
     item(id, { name, value: Math.round(v * 1.4), icon: { shape, c } });

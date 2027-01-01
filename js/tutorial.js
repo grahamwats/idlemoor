@@ -52,12 +52,12 @@
 
   // ------------------------------------------------------------ where to go: a patch of ground, a tree, a bank or an easy monster
   let spot = null;
-  const findSpot = () => {   // a few steps away, on the side of the nearest tree. A phone shows a narrow strip of world, so straight up or down comes first there
+  const findSpot = () => {   // a few steps away, on the side of the nearest tree. On a phone the world view is wider than it is high, so a spot to the left or right comes first there
     const p = P(), tree = B.nearestObj(o => o.kind === 'tree' && !o.depleted) || p; let best = null, bd = Infinity;
     for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
       const x = p.x + dx, y = p.y + dy;
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== 4 || !G.walkable(x, y)) continue;
-      const d = Math.hypot(tree.x - x, tree.y - y) + (small.matches && dx ? 1000 : 0); if (d >= bd) continue;
+      const d = Math.hypot(tree.x - x, tree.y - y) + (small.matches && Math.abs(dy) > 2 ? 1000 : 0); if (d >= bd) continue;
       const path = G.findPath(p.x, p.y, x, y, false);
       if (path && path.length <= 8) { bd = d; best = { x, y, ground: true }; }
     }

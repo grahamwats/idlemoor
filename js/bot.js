@@ -518,13 +518,14 @@
     if (t.bury) { const bs = p.inv.findIndex(x => x && G.ITEMS[x.id].bury); if (bs >= 0) { G.bury(bs); B.status = 'Burying bones…'; return; } }
     const attacker = G.monsters.find(m => !m.dead && m.target === p);
     if (attacker) { G.attack(attacker, { silent: true }); return; }
-    if (t.loot) {
+    const map = g => !!G.ITEMS[g.id].tmap;   // treasure maps are fetched even with looting off
+    if (t.loot || busy('pickup') || G.ground.some(g => g.loot && !g.bad && map(g))) {
       if (busy('pickup')) { B.status = 'Picking up loot…'; return; }
       let best = null, bd = Infinity;
       for (const g of G.ground) {
-        if (!g.loot || g.bad || !G.canAdd(g.id)) continue;
-        const d = Math.max(Math.abs(g.x - p.x), Math.abs(g.y - p.y));
-        if (d <= 10 && d < bd) { bd = d; best = g; }
+        if (!g.loot || g.bad || !(t.loot || map(g)) || !G.canAdd(g.id)) continue;
+        const far = Math.max(Math.abs(g.x - p.x), Math.abs(g.y - p.y)), d = map(g) ? -1 : far;   // maps first
+        if (far <= 10 && d < bd) { bd = d; best = g; }
       }
       if (best) { G.pickup(best, { silent: true }); return; }
     }

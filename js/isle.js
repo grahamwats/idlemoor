@@ -89,22 +89,8 @@
   ];
 
   // ------------------------------------------------------------ slayer: the Heartwood master hands out island tasks
-  const oldAssign = G.slayerAssign;
-  G.slayerAssign = master => {
-    const p = G.player;
-    if (!(master && master.isle)) return oldAssign();   // the old masters never send you across the sea
-    if (G.lvl('slayer') < 50 || G.combatLevel() < 60) {
-      G.msg('Warden Kestrel looks you over: "Come back with Slayer 50 and combat level 60. Until then, here\'s something easier."', 'bad');
-      return oldAssign();
-    }
-    const cb = G.combatLevel(), present = new Set(G.SPAWNS.map(z => z.type));
-    let c = Object.keys(G.MONSTERS).filter(k => G.MONSTERS[k].isle && !G.MONSTERS[k].boss && present.has(k) && G.MONSTERS[k].lvl <= cb * 1.3 + 10);
-    if (!c.length) c = ['mosstroll'];
-    const type = c[Math.floor(Math.random() * c.length)], n = G.randInt(20, 40);
-    p.slayer = { type, left: n, total: n, isle: true };
-    G.msg(`Island slayer task: kill ${n} ${G.plural(G.MONSTERS[type].name)}. (Island tasks give double Slayer XP.)`, 'lvl');
-    return p.slayer;
-  };
+  G.slayer.LISTS.isle = { land: 'the island of Thalvaren', pay: 12, kills: [20, 40], slayer: 50, cb: 60, xp2: true, reach: cb => cb * 1.3 + 10, first: 'mosstroll',
+    no: 'Warden Kestrel looks you over: "Come back with Slayer 50 and combat level 60. Until then, here\'s something easier."' };
 
   // ------------------------------------------------------------ quest givers and quests
   Object.assign(G.QUEST_GIVERS, {

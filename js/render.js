@@ -217,6 +217,13 @@
     while (R.chunks.size > 56) R.chunks.delete(R.chunks.keys().next().value);
     return c;
   };
+  // tiles in this box changed (the player's house): repaint them on the ground and the minimap. Inclusive tile coords
+  R.refreshArea = function (x0, y0, x1, y1) {
+    for (let cy = ((y0 - 1) / G.CH) | 0; cy <= ((y1 + 1) / G.CH) | 0; cy++) for (let cx = ((x0 - 1) / G.CH) | 0; cx <= ((x1 + 1) / G.CH) | 0; cx++) R.chunks.delete(cy * G.CWc + cx);
+    if (!R.miniBase) return;
+    const c = R.miniBase.getContext('2d');
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { c.fillStyle = G.objAt[y * G.W + x] ? '#e8c14a' : R.MINI_COL[G.tiles[y * G.W + x]]; c.fillRect(x, y, 1, 1); }
+  };
   // ctx must be in tile-pixel space; bounds are inclusive tile coords
   R.drawTerrain = function (ctx, x0, y0, x1, y1) {
     const CH = G.CH;
@@ -971,6 +978,7 @@
   function drawExtra(ctx, o, sx, sy, now) {
     const cx = sx + 16;
     switch (o.kind) {
+      case 'home': G.home.draw(ctx, o, sx, sy, now); break;
       case 'workbench': sprite(ctx, P => {
         P.rect(sx + 4, sy + 14, 3.5, 14, '#5a3d22'); P.rect(sx + 24.5, sy + 14, 3.5, 14, '#5a3d22');
         P.rect(sx + 5, sy + 21, 22, 2.5, '#5a3d22');
@@ -1193,7 +1201,7 @@
   }
   function planks(ctx, x, y, w, h, c) { ctx.fillStyle = shade(c, -0.22); for (let k = 4; k < h; k += 4) ctx.fillRect(x + 1, y + k, w - 2, 0.8); ctx.fillStyle = shade(c, 0.18); ctx.fillRect(x + 1, y + 1, w - 2, 1); }
   function drawStation(ctx, o, sx, sy, now) {
-    if (!['bank', 'shop', 'furnace', 'anvil', 'range'].includes(o.kind)) { if (o.kind !== 'npc' && o.kind !== 'fire' && o.kind !== 'decor') shadow(ctx, sx + 16, sy + 28, 14, 4); drawExtra(ctx, o, sx, sy, now); return; }
+    if (!['bank', 'shop', 'furnace', 'anvil', 'range'].includes(o.kind)) { if (o.kind !== 'npc' && o.kind !== 'fire' && o.kind !== 'decor' && o.kind !== 'home') shadow(ctx, sx + 16, sy + 28, 14, 4); drawExtra(ctx, o, sx, sy, now); return; }
     const cx = sx + 16;
     shadow(ctx, cx, sy + 28, 15, 4.5);
     switch (o.kind) {
@@ -1370,7 +1378,8 @@
       P.rect(x - 2, hy + 3, 4, 3, shade(skin, -0.15));
       if (side) P.circ(x + 5.6, hy + 1, 1.4, skin, false);   // nose
       P.circ(x, hy, 6, skin, false);
-      if (!o.helm) {
+      const hat = o.hat && o.hat.shape;
+      if (!o.helm && !o.cowl) {
         if (up) P.circ(x, hy, 6.3, o.hair, false);
         else if (side) P.poly([x - 6.4, hy + 3, x - 6.4, hy - 3, x - 3, hy - 6.6, x + 3, hy - 6.6, x + 6.4, hy - 2.5, x + 2, hy - 3, x, hy - 1, x - 2.5, hy + 4], o.hair);
         else P.poly([x - 6.5, hy + 1.5, x - 6.3, hy - 3, x - 3, hy - 6.6, x + 3, hy - 6.6, x + 6.3, hy - 3, x + 6.5, hy + 1.5, x + 4.6, hy - 2, x + 2.5, hy - 1.2, x + 0.5, hy - 2.6, x - 1.8, hy - 1.2, x - 4.6, hy - 2], o.hair);
@@ -1379,6 +1388,41 @@
         P.half(x, hy - 0.5, 7, o.helm); P.rect(x - 7.2, hy - 1.5, 14.4, 2.6, shade(o.helm, -0.15), 1);
         if (dir === 'down') P.rect(x - 0.9, hy - 1, 1.8, 4.6, shade(o.helm, -0.1));
         P.detail(() => { ctx.fillStyle = shade(o.helm, 0.4); ctx.fillRect(x - 4.5, hy - 5.5, 3, 1.8); ctx.fillStyle = shade(o.helm, 0.25); for (const k of [-5, 0, 5]) ctx.fillRect(x + k - 0.5, hy - 0.8, 1, 1); });
+      }
+      if (hat) {   // hats from treasure maps
+        const c = o.hat.c, c2 = o.hat.c2;
+        if (hat === 'bonnet') {   // a round knitted bonnet stuck all over with burrs
+          P.half(x, hy - 1, 7.4, c); P.rect(x - 7.6, hy - 2.4, 15.2, 3, shade(c, -0.2), 1.4);
+          for (const [a, b, r] of [[-5, -5.4, 1.7], [0.5, -8.2, 2], [5.2, -4.8, 1.7], [-1.6, -4.2, 1.3]]) P.circ(x + a, hy + b, r, c2, false);
+        } else if (hat === 'tricorne') {   // three turned-up corners edged in brass
+          P.half(x, hy - 2.5, 5.6, shade(c, -0.12));
+          if (side) P.poly([x - 9, hy - 5, x - 2, hy - 4, x + 10.5, hy - 2.6, x + 5, hy - 0.4, x - 6, hy - 0.8], c);
+          else P.poly([x - 11, hy - 6, x - 4, hy - 4, x, hy - (up ? 7.5 : 3.2), x + 4, hy - 4, x + 11, hy - 6, x + 6.5, hy - 0.6, x - 6.5, hy - 0.6], c);
+          P.detail(() => { if (side) line(ctx, x - 8.4, hy - 4.6, x + 10, hy - 2.5, c2, 1); else { line(ctx, x - 10.4, hy - 5.6, x - 4, hy - 3.8, c2, 1); line(ctx, x + 10.4, hy - 5.6, x + 4, hy - 3.8, c2, 1); if (!up) circ(ctx, x, hy - 1.9, 1.2, c2); } });
+        } else if (hat === 'antlers') {   // a ring of wood with two budding branches
+          for (const s of side ? [1] : [-1, 1]) {
+            const bx = x + s * (side ? -1 : 4.4);
+            P.poly([bx - 1, hy - 4, bx + 1, hy - 4, bx + s * 4.6, hy - 13, bx + s * 3.4, hy - 13.4], c);
+            P.poly([bx + s * 1.6, hy - 7, bx + s * 2, hy - 8.4, bx + s * 6.4, hy - 9, bx + s * 6.2, hy - 8], c);
+            P.circ(bx + s * 4, hy - 13.2, 1.5, c2, false); P.circ(bx + s * 6.4, hy - 8.6, 1.3, c2, false);
+          }
+          P.rect(x - 6.9, hy - 4.8, 13.8, 2.6, c, 1.2);
+        } else {   // circlet: a thin silver band with a crescent over the brow
+          P.rect(x - 6.7, hy - 4, 13.4, 1.9, c, 0.9);
+          if (side) P.circ(x + 6, hy - 3.6, 1.7, c2, false);
+          else if (!up) { P.circ(x, hy - 5.6, 2.9, c2, false); P.circ(x + 1.1, hy - 6.5, 2.1, o.hair, false); }
+        }
+      }
+      if (o.cowl) {   // the Duskwatch hood: a tall leaning cowl over the shoulders, with a brass crescent clasp
+        const c = o.cowl, trim = '#c98f3a';
+        P.poly([x - 9.5, by + 4.5, x - 7, hy + 4, x + 7, hy + 4, x + 9.5, by + 4.5, x, by + 6.5], shade(c, -0.18));
+        if (up) P.poly([x - 7.6, hy + 5, x - 7.6, hy - 2, x - 3, hy - 8, x + 3.5, hy - 10.5, x + 7.6, hy - 2, x + 7.6, hy + 5], c);
+        else if (side) P.poly([x - 8, hy + 5, x - 8.4, hy - 3, x - 10.5, hy - 8.5, x - 2, hy - 8.6, x + 5.5, hy - 5.5, x + 6.8, hy - 2, x + 1.2, hy - 2.6, x + 0.4, hy + 5], c);
+        else {
+          P.poly([x - 7.6, hy + 5, x - 7.6, hy - 2, x - 3, hy - 8, x + 3.5, hy - 10.5, x + 7.6, hy - 2, x + 7.6, hy + 5, x + 4.4, hy + 5, x + 4.8, hy - 1.6, x, hy - 3.8, x - 4.8, hy - 1.6, x - 4.4, hy + 5], c);
+          P.circ(x, by + 3.6, 1.9, trim, false); P.circ(x + 0.8, by + 3, 1.3, shade(c, -0.18), false);
+        }
+        P.detail(() => { if (!up) { if (side) line(ctx, x + 1.4, hy - 2.4, x + 6.4, hy - 1.9, trim, 1); else { line(ctx, x - 4.8, hy - 1.7, x, hy - 3.9, trim, 1); line(ctx, x, hy - 3.9, x + 4.8, hy - 1.7, trim, 1); } } });
       }
       if (o.bandana) { P.rect(x - 6.6, hy - 3.6, 13.2, 2.8, o.bandana, 1); if (side || up) P.poly([x - 6, hy - 2.8, x - 10, hy + 1, x - 7.5, hy + 1.6], o.bandana); }
       P.detail(() => {
@@ -1542,6 +1586,7 @@
     R.iconCache[id] = c;
     return c;
   };
+  R.drawMonster = drawMonster;
   function drawIcon(ctx, ic) {
     const c = ic.c || '#999', dk = shade(c, -0.35), lt = shade(c, 0.35);
     ctx.lineCap = 'round';
@@ -1660,6 +1705,27 @@
         if (ic.c2 === 'uncut') { poly(ctx, [8, 18, 12, 9, 21, 7, 26, 15, 22, 24, 12, 25], dk); poly(ctx, [11, 16, 14, 10, 20, 10, 22, 16, 18, 21, 13, 20], c); }
         else { poly(ctx, [6, 13, 11, 7, 21, 7, 26, 13, 16, 26], dk); poly(ctx, [8, 13, 12, 8, 20, 8, 24, 13, 16, 23], c); poly(ctx, [12, 8, 20, 8, 18, 13, 14, 13], lt); }
         break;
+      case 'tmap':   // a torn, folded map with a dotted trail; the ribbon shows its grade
+        poly(ctx, [4, 8, 11, 5, 18, 8, 27, 5, 28, 24, 21, 27, 13, 24, 5, 27], dk); poly(ctx, [5, 9, 11, 6.5, 18, 9, 26, 6.5, 27, 23, 21, 25.5, 13, 22.5, 6, 25.5], c);
+        line(ctx, 11, 7, 13, 22, dk, 0.8); line(ctx, 18, 9, 21, 25, dk, 0.8);
+        for (const [x, y] of [[8, 20], [11, 17], [14, 18], [17, 15]]) circ(ctx, x, y, 0.9, '#6a4a24');
+        line(ctx, 19.5, 10.5, 23.5, 14.5, '#b3201c', 1.8); line(ctx, 23.5, 10.5, 19.5, 14.5, '#b3201c', 1.8);
+        ctx.fillStyle = ic.c2; ctx.fillRect(4, 21, 24, 4); ctx.fillStyle = shade(ic.c2, -0.3); ctx.fillRect(4, 24, 24, 1); break;
+      case 'tchest':   // a muddy little chest with straps in the grade's colour
+        poly(ctx, [5, 14, 8, 6, 24, 6, 27, 14], lt); ctx.fillStyle = c; ctx.fillRect(5, 14, 22, 12); ctx.fillStyle = dk; ctx.fillRect(5, 13.5, 22, 1.8); ctx.fillRect(5, 24, 22, 2.5);
+        ctx.fillStyle = ic.c2; ctx.fillRect(8, 7, 3, 19); ctx.fillRect(21, 7, 3, 19); ctx.fillStyle = '#e0bc4a'; ctx.fillRect(14, 12.5, 4, 5.5); ctx.fillStyle = '#3a2410'; ctx.fillRect(15.5, 14.5, 1, 2); break;
+      case 'bonnet':
+        ctx.fillStyle = c; ctx.beginPath(); ctx.arc(16, 20, 11, PI, 0); ctx.fill(); ctx.fillStyle = dk; ctx.fillRect(4, 19, 24, 5);
+        for (const [x, y, r] of [[9, 14, 2.6], [17, 9, 3], [23, 15, 2.6], [15, 16, 2]]) { for (let a = 0; a < 6; a++) line(ctx, x, y, x + Math.cos(a) * r * 1.5, y + Math.sin(a) * r * 1.5, ic.c2, 0.9); circ(ctx, x, y, r, ic.c2); } break;
+      case 'tricorne':
+        ctx.fillStyle = dk; ctx.beginPath(); ctx.arc(16, 17, 8, PI, 0); ctx.fill(); poly(ctx, [2, 11, 11, 16, 16, 18, 21, 16, 30, 11, 24, 24, 8, 24], c);
+        line(ctx, 2.5, 11.5, 11, 16, ic.c2, 1.6); line(ctx, 11, 16, 16, 18, ic.c2, 1.6); line(ctx, 16, 18, 21, 16, ic.c2, 1.6); line(ctx, 21, 16, 29.5, 11.5, ic.c2, 1.6); circ(ctx, 16, 21, 1.8, ic.c2); break;
+      case 'antlers':
+        for (const s of [-1, 1]) { line(ctx, 16 + s * 7, 22, 16 + s * 11, 5, c, 2.6); line(ctx, 16 + s * 8.5, 15, 16 + s * 3.5, 9, c, 2); line(ctx, 16 + s * 9.5, 11, 16 + s * 14, 10, c, 1.8); circ(ctx, 16 + s * 11, 5, 2, ic.c2); circ(ctx, 16 + s * 3.5, 9, 1.8, ic.c2); circ(ctx, 16 + s * 14, 10, 1.6, ic.c2); }
+        ell(ctx, 16, 23, 10, 4.5, c); ell(ctx, 16, 22, 7.5, 2.4, '#1a1410'); break;
+      case 'circlet':
+        ctx.strokeStyle = dk; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.ellipse(16, 20, 11, 5.5, 0, 0, PI * 2); ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = ic.c2; ctx.beginPath(); ctx.arc(16, 13, 6.5, 0.5, PI * 1.5); ctx.quadraticCurveTo(12, 13, 21.7, 16.1); ctx.fill(); circ(ctx, 21, 8, 1.1, '#fff'); break;
       case 'scroll':
         ctx.fillStyle = shade(c, -0.25); ctx.fillRect(7, 6, 18, 4); ctx.fillRect(7, 22, 18, 4);
         ctx.fillStyle = c; ctx.fillRect(9, 9, 14, 14);
@@ -1737,6 +1803,24 @@
       case 'table':
         ctx.fillStyle = c; ctx.fillRect(3, 11, 26, 5); ctx.fillStyle = lt; ctx.fillRect(3, 11, 26, 1.5);
         ctx.fillStyle = dk; ctx.fillRect(5, 16, 3, 12); ctx.fillRect(24, 16, 3, 12); break;
+      case 'bed':
+        ctx.fillStyle = dk; ctx.fillRect(3, 7, 3, 20); ctx.fillRect(26, 14, 3, 13); ctx.fillStyle = c; ctx.fillRect(5, 17, 22, 6);
+        ctx.fillStyle = '#f2eee4'; ctx.fillRect(6, 12, 7, 5); ctx.fillStyle = '#5a7aa8'; ctx.fillRect(13, 12, 13, 7); ctx.fillStyle = lt; ctx.fillRect(5, 22, 22, 1.5); break;
+      case 'rug':
+        ctx.fillStyle = dk; ctx.beginPath(); ctx.ellipse(16, 17, 13, 9, 0, 0, PI * 2); ctx.fill(); ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(16, 17, 11, 7, 0, 0, PI * 2); ctx.fill();
+        ctx.strokeStyle = '#e8d8a8'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(16, 17, 7, 4, 0, 0, PI * 2); ctx.stroke(); break;
+      case 'plant':
+        ctx.fillStyle = c; ctx.fillRect(9, 18, 14, 4); ctx.fillStyle = dk; ctx.fillRect(11, 22, 10, 7);
+        ctx.strokeStyle = '#4a9a3a'; ctx.lineWidth = 2.4; for (const x of [5, 10, 16, 22, 27]) { ctx.beginPath(); ctx.moveTo(16, 18); ctx.quadraticCurveTo(16, 7, x, 5 + Math.abs(x - 16) * 0.5); ctx.stroke(); } break;
+      case 'candle':
+        ctx.fillStyle = dk; ctx.fillRect(10, 26, 12, 3); ctx.fillStyle = c; ctx.fillRect(14.5, 13, 3, 14); ctx.fillRect(10, 12, 12, 2.5);
+        ctx.fillStyle = '#f0e8d0'; ctx.fillRect(14, 7, 4, 5); ctx.fillStyle = '#ffb03a'; ctx.beginPath(); ctx.ellipse(16, 4.5, 1.8, 3, 0, 0, PI * 2); ctx.fill(); break;
+      case 'chest':
+        ctx.fillStyle = c; ctx.fillRect(5, 9, 22, 7); ctx.fillStyle = dk; ctx.fillRect(5, 16, 22, 11); ctx.fillStyle = lt; ctx.fillRect(5, 9, 22, 1.5);
+        ctx.fillStyle = '#5a5a62'; ctx.fillRect(8, 9, 2.5, 18); ctx.fillRect(21.5, 9, 2.5, 18); ctx.fillStyle = '#d8b040'; ctx.fillRect(14, 14, 4, 5); break;
+      case 'clock':
+        ctx.fillStyle = dk; ctx.fillRect(9, 2, 14, 28); ctx.fillStyle = c; ctx.fillRect(11, 4, 10, 24); ctx.fillStyle = '#f2ead0'; ctx.beginPath(); ctx.arc(16, 9.5, 4, 0, PI * 2); ctx.fill();
+        ctx.fillStyle = '#1a1410'; ctx.fillRect(15.6, 6.5, 0.9, 3.4); ctx.fillRect(15.6, 9.2, 2.8, 0.9); ctx.fillStyle = '#d8b040'; ctx.fillRect(15.6, 15, 0.9, 7); ctx.beginPath(); ctx.arc(16, 23, 2, 0, PI * 2); ctx.fill(); break;
       case 'shelf':
         ctx.fillStyle = dk; ctx.fillRect(6, 3, 20, 26); ctx.fillStyle = c; ctx.fillRect(8, 5, 16, 22);
         for (const y of [11, 19]) { ctx.fillStyle = dk; ctx.fillRect(8, y, 16, 2); }
@@ -1850,6 +1934,7 @@
     });
   }
   function playerLook(p, now) {
+    const hood = G.slayer.hood(), head = p.equip.head && G.ITEMS[p.equip.head], hat = head && head.hat && !hood ? head.icon : null;
     const eq = p.equip, ic = id => id ? G.ITEMS[id].icon.c : null;
     const a = p.action, near = a && a.obj && G.cheb(p, a.obj) === 1 && !p.path.length;
     let weapon = eq.weapon ? { shape: G.ITEMS[eq.weapon].icon.shape, c: ic(eq.weapon) } : null;
@@ -1865,7 +1950,7 @@
     }
     return {
       dir: p.dir, now, skin: '#e0b48c', hair: '#5a3418',
-      body: eq.body ? ic(eq.body) : '#3f6fa8', legs: eq.legs ? ic(eq.legs) : '#5a4632', helm: ic(eq.head), shield: ic(eq.shield),
+      body: eq.body ? ic(eq.body) : '#3f6fa8', legs: eq.legs ? ic(eq.legs) : '#5a4632', helm: hood || hat ? null : ic(eq.head), hat, cowl: hood ? G.slayer.COWL : null, shield: ic(eq.shield),
       belt: eq.body ? null : '#4a3420', weapon, swing, cape: ic(eq.cape), gloves: ic(eq.hands), boots: ic(eq.feet), amulet: ic(eq.neck),
     };
   }

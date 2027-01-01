@@ -50,6 +50,7 @@
     for (const id of common) r.rare.delete(id);
     if (r.acts['skill:mining']) for (const [id] of G.GEM_TABLE) r.rare.add(id);
     for (const pid in r.acts) { const o = pid.startsWith('skill:') && G.OUTFITS[pid.slice(6)]; if (o) for (const id of o.ids) { delete r.own[id]; r.rare.add(id); } }
+    for (const g of G.maps.ORDER) r.rare.add('map_' + g);   // rolled one by one too
     for (const id in r.gained) if (r.rare.has(G.unnote(id))) { const k = G.unnote(id); r.own[k] = (r.own[k] || 0) - r.gained[id]; if (!r.own[k]) delete r.own[k]; delete r.gained[id]; }
     // only what the job itself brought in may grow: a quest item that turned up during the sample stays a one-off
     const got = {}; for (const id in r.gained) { const k = G.unnote(id); got[k] = (got[k] || 0) + r.gained[id]; }
@@ -64,6 +65,7 @@
     let j = most; const p = G.player, cap = (left, used) => { if (used > 0) j = Math.min(j, (left / used - 1) * r.n); };   // stop a round early, so the real end is played out
     if (t.amount > 0) cap(t.amount - B.progress(t), r.progress);
     const s = B.goalSkill(t); if (t.untilLvl > 0 && s) cap(G.XP_TABLE[t.untilLvl] - p.skills[s], r.xp[s]);
+    if (p.slayer && G.slayer.boosted(p.slayer.type)) cap(p.slayer.left, r.acts['mob:' + p.slayer.type]);   // better drops end with the slayer task
     for (const id in r.own) if (r.own[id] < 0) cap(id === p.equip.ammo ? p.ammoQty : stock(id), -r.own[id]);
     return Math.floor(j);
   };
@@ -99,10 +101,12 @@
       C.actMany(pid, n);   // the log's counts, and the companion's chance
       if (pid.startsWith('mob:')) {
         S.kills += n;
-        for (const d of G.MONSTERS[kind].drops) if (r.rare.has(d.id)) drop(d.id, d.chance, () => G.randInt(d.min || 1, d.max || 1), t.loot);
+        for (const d of G.MONSTERS[kind].drops) if (r.rare.has(d.id)) drop(d.id, G.slayer.dropChance(kind, d), () => G.randInt(d.min || 1, d.max || 1), t.loot);
         for (let i = 0; i < n; i++) G.killCredit(kind);
+        G.maps.away(kind, n);
       }
       if (pid === 'skill:mining') for (const [id, w] of G.GEM_TABLE) drop(id, G.GEM_CHANCE * w, () => 1, true);
+      if (pid.startsWith('skill:')) G.maps.away(kind, n);
       if (pid.startsWith('skill:') && G.OUTFITS[kind]) for (let i = Math.min(4, rolls(n, G.OUTFITS[kind].chance).hits); i > 0; i--) G.outfitGive(kind);
       for (const id in r.finds[pid] || {}) if (!r.rare.has(id)) find(pid, id, round(r.finds[pid][id] * k));
     }
