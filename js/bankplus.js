@@ -90,7 +90,7 @@
     if (!score) return { msg: 'Nothing to equip for that skill.' };
     const bestFor = (slot, ok = () => true) => {
       let best = null, bs = -Infinity;
-      for (const id of owned) { const it = G.ITEMS[id]; if (!usable(id) || it.slot !== slot || !ok(it)) continue; const s = slot === 'weapon' ? weaponScore(it, skill) : score(it); if (s > bs) { bs = s; best = id; } }
+      for (const id of owned) { const it = G.ITEMS[id]; if (!usable(id) || it.slot !== slot || !ok(it)) continue; const s = slot === 'weapon' ? weaponScore(it, skill) : score(it); if (s > bs || (s === bs && id === p.equip[slot])) { bs = s; best = id; } }   // no better than what you wear: keep it on
       return { id: best, s: best ? bs : 0 };
     };
     // weapon: the best one-hander plus your best shield, or the best two-hander, whichever adds up to more

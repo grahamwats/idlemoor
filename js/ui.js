@@ -114,7 +114,7 @@
     const end = () => { if (hold) clearTimeout(hold.timer); hold = null; };
     document.addEventListener('touchstart', e => {
       end();
-      if (e.touches.length !== 1 || !e.target.closest('#game, #inv, #gear, #pouch, .bankgrid')) return;
+      if (e.touches.length !== 1 || !e.target.closest('#game, #inv, #gear, #pouch, .bankgrid, .shopgrid')) return;
       const { clientX, clientY } = e.touches[0], h = hold = { x: clientX, y: clientY, fired: false };
       h.timer = setTimeout(() => {
         const el = document.elementFromPoint(clientX, clientY); if (!el) return;
@@ -962,8 +962,14 @@
     if (U.mode !== 'shop') return;
     const body = $('#modal-body');
     body.innerHTML = `<div class="shopgrid">${G.SHOP.map(id => `<div class="sitem" data-id="${id}">${iconImg(id)}<div><b>${esc(G.ITEMS[id].name)}</b><small>${G.ITEMS[id].value} gp</small></div></div>`).join('')}</div>
-      <div class="hint">Click to buy 1 (shift-click: 10, or 100 of stackable items like bait). Click inventory items to sell 1 for ${Math.round(G.tasks.sellRate() * 100)}% of its value (shift-click: sell all). You have <b>${fmt(G.invCount('coins'))}</b> coins.</div>`;
+      <div class="hint">Click to buy 1 (shift-click or hold: 10, or 100 of stackable items like bait). Click inventory items to sell 1 for ${Math.round(G.tasks.sellRate() * 100)}% of its value (shift-click or hold: sell all). You have <b>${fmt(G.invCount('coins'))}</b> coins.</div>`;
     body.querySelector('.shopgrid').onclick = e => { const s = e.target.closest('[data-id]'); if (s) U.buy(s.dataset.id, e.shiftKey ? (G.ITEMS[s.dataset.id].stack ? 100 : 10) : 1); };
+    body.querySelector('.shopgrid').oncontextmenu = e => {   // also the way to buy more by touch, which has no shift key
+      const s = e.target.closest('[data-id]'); if (!s) return;
+      e.preventDefault();
+      const id = s.dataset.id, it = G.ITEMS[id];
+      U.showMenu(e.clientX, e.clientY, [1, it.stack ? 100 : 10].map(n => ({ html: `Buy ${n} <span class="itm">${esc(it.name)}</span> (${fmt(it.value * n)} gp)`, manual: false, fn: () => U.buy(id, n) })));
+    };
   };
 
   const recipeList = (recipes, onPick) => {

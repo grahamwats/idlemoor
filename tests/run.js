@@ -390,4 +390,53 @@ test('the autopilot uses the local bank in Southmoor and does not teleport away'
   assert(p.bank.bread, 'never banked: ' + G.bot.status); assert.strictEqual(G.townAt(p.x, p.y), tw); G.bot.stop();
 });
 
-console.log(failed ? `${failed} failed` : 'All passed');
+test('the nearest bank can be walked to and opened from every town', () => {
+  const openBank = G.ui.openBank, bad = [];
+  try {
+    for (const t of G.TOWNS) {
+      const p = fresh(); let opened = false; max(p); p.lodestones = G.TOWNS.map(q => q.name); p.x = t.spawn.x; p.y = t.spawn.y; p.path = [];
+      G.ui.openBank = () => { opened = true; };
+      G.interact(G.bot.nearestObj(o => o.kind === 'bank'), {});
+      for (let i = 0; i < 400 && !opened; i++) { p.hp = 99; G.step(); }
+      if (!opened) bad.push(t.name);
+    }
+  } finally { G.ui.openBank = openBank; }
+  assert.deepStrictEqual(bad, []);
+});
+test('treasure maps hold together for characters of any level, through saving and dropping', () => {
+  const M = G.maps;
+  for (let i = 0; i < 24; i++) {
+    const p = fresh(); G.ground.length = 0;
+    for (const s of G.SKILLS) p.skills[s] = Math.max(p.skills[s], G.XP_TABLE[1 + i * 17 % 99]);
+    p.lodestones = G.TOWNS.filter((t, j) => (j + i) % 3 === 0).map(t => t.name);
+    for (const g of M.ORDER) {
+      G.invAdd('map_' + g, 1); const was = plain(M.state(g)); G.save(); game.start(); assert.deepStrictEqual(plain(M.state(g)), was);
+      for (const s of was.steps) { const t = M.text(s); assert(!/undefined|null|\{/.test([t.kind, t.verse || '', t.say || '', t.hint].join())); if (s.items) assert(s.items.length >= 2); }
+      const slot = () => G.player.inv.findIndex(x => x && x.id === 'map_' + g);
+      G.dropSlot(slot()); G.pickup(G.ground.find(x => x.id === 'map_' + g)); for (let n = 0; n < 5 && slot() < 0; n++) G.step();
+      assert.deepStrictEqual(plain(M.state(g)), was);
+    }
+  }
+});
+
+test('choosing the best gear leaves looks-only pieces alone when nothing better is owned', () => {
+  const p = fresh(); max(p); p.equip.cape = 'patchroad_cape'; p.equip.head = 'milepost_tricorne'; p.bank = { bramblehem_cape: 1, burrdock_bonnet: 1 };
+  G.equipBest('attack'); assert.strictEqual(p.equip.cape, 'patchroad_cape'); assert.strictEqual(p.equip.head, 'milepost_tricorne');
+  assert.deepStrictEqual(plain([p.bank.bramblehem_cape, p.bank.burrdock_bonnet]), [1, 1]);
+});
+
+test('holding a shop item offers to buy one or many, for the right price', () => {
+  const p = fresh(), U = G.ui, body = game.document.querySelector('#modal-body'), grid = {}, find = body.querySelector, menu = U.showMenu;
+  let opts; body.querySelector = () => grid; U.showMenu = (x, y, o) => { opts = o; };
+  try {
+    p.inv.fill(null); p.coins = 100000; U.openShop(null);
+    for (const [id, n] of [['fishing_bait', 100], ['hammer', 10]]) {
+      grid.oncontextmenu({ preventDefault() {}, target: { closest: () => ({ dataset: { id } }) } });
+      assert.equal(opts.length, 2); const had = G.invCount('coins');
+      opts[0].fn(); assert.equal(G.invCount(id), 1); opts[1].fn(); assert.equal(G.invCount(id), n + 1);
+      assert.equal(G.invCount('coins'), had - (n + 1) * G.ITEMS[id].value);
+    }
+  } finally { body.querySelector = find; U.showMenu = menu; U.closeModal(); }
+});
+
+console.log(failed ?`${failed} failed` : 'All passed');
