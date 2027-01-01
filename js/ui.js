@@ -1394,6 +1394,12 @@
   U.buildSettings = () => {
     $('#settings').innerHTML = `
       <label class="chk"><input type="checkbox" id="s-offline" ${G.offlineEnabled !== false ? 'checked' : ''}> Offline progress (bot keeps working while the game is closed, up to 8h)</label>
+      <div class="sect">Sound</div>
+      <label class="chk snd"><input type="checkbox" class="s-snd" data-k="mute" ${G.sound.opts.mute ? 'checked' : ''}> Mute all sound (also the 🔊 button by the minimap)</label>
+      <label class="chk snd"><input type="checkbox" class="s-snd" data-k="sfx" ${G.sound.opts.sfx ? 'checked' : ''}> Sound effects</label>
+      <label class="field snd"><span>Volume</span><input type="range" min="0" max="100" step="5" class="s-snd" data-k="sfxVol" value="${G.sound.opts.sfxVol}" aria-label="Sound effects volume"></label>
+      <label class="chk snd"><input type="checkbox" class="s-snd" data-k="music" ${G.sound.opts.music ? 'checked' : ''}> Music (a quiet tune that changes from land to land)</label>
+      <label class="field snd"><span>Volume</span><input type="range" min="0" max="100" step="5" class="s-snd" data-k="musicVol" value="${G.sound.opts.musicVol}" aria-label="Music volume"></label>
       <div class="sect">Graphics</div>
       <label class="chk"><input type="checkbox" class="s-gfx" data-k="daynight" ${G.gfx.daynight ? 'checked' : ''}> Day and night (a full day every 24 minutes; fires and furnaces glow after dark)</label>
       <label class="chk"><input type="checkbox" class="s-gfx" data-k="clouds" ${G.gfx.clouds ? 'checked' : ''}> Drifting cloud shadows</label>
@@ -1428,6 +1434,7 @@
       </div>`;
     $('#s-offline').onchange = e => { G.offlineEnabled = e.target.checked; G.save(); };
     document.querySelectorAll('.s-gfx').forEach(el => el.onchange = () => { G.gfx[el.dataset.k] = el.checked; G.saveGfx(); });
+    document.querySelectorAll('.s-snd').forEach(el => el.onchange = () => G.sound.set(el.dataset.k, el.type === 'checkbox' ? el.checked : +el.value));
     $('#s-save').onclick = () => { G.save(); G.msg('Game saved.'); };
     // ---- export / import: the save is the same JSON the game keeps in localStorage
     const saveText = () => { G.save(); return localStorage.getItem(G.SAVE_KEY) || ''; };

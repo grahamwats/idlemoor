@@ -706,8 +706,20 @@ button.stop:hover:not(:disabled) { background: #6e2828; }
 @media (max-width: 700px), (pointer: coarse) { #tutor button, #s-tutorial { min-height: 44px; } }
 @media (max-width: 700px) {
   #tutor { position: static; width: auto; flex: none; }   /* in the side panel, like the goal tracker */
+  #modal #tutor { margin: 8px 12px 0; }   /* in the bank window while it is open */
   #modal { position: fixed; z-index: 40; align-items: flex-start; }   /* the world view is only a strip there: use the full width, and leave the inventory below in reach */
   #modal .box { width: 100%; max-height: 52%; }
   #modal button { min-height: 40px; }
   #modal .head button { min-width: 44px; }
+}
+
+/* ---------- sound ---------- */
+#opensound { position: absolute; right: 4px; top: 34px; padding: 1px 5px; font-size: 14px; background: rgba(30,24,16,.85); }
+.field.snd { margin: 0 0 7px 22px; }
+.field.snd input { flex: 1; width: auto; min-width: 0; accent-color: #d9a441; }
+@media (max-width: 700px), (pointer: coarse) {
+  #opensound { min-width: 40px; height: 40px; font-size: 19px; right: 96px; top: 48px; }   /* second row, beside the tasks button */
+  .chk.snd, .field.snd { min-height: 44px; margin-top: 0; margin-bottom: 0; }
+  .chk.snd input { flex: none; width: 20px; height: 20px; }
+  .field.snd input { height: 44px; }
 }
