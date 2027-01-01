@@ -930,7 +930,7 @@
     if (U.mode !== 'shop') return;
     const body = $('#modal-body');
     body.innerHTML = `<div class="shopgrid">${G.SHOP.map(id => `<div class="sitem" data-id="${id}">${iconImg(id)}<div><b>${esc(G.ITEMS[id].name)}</b><small>${G.ITEMS[id].value} gp</small></div></div>`).join('')}</div>
-      <div class="hint">Click to buy 1 (shift-click: 10, or 100 of stackable items like bait). Click inventory items to sell 1 for half value (shift-click: sell all). You have <b>${fmt(G.invCount('coins'))}</b> coins.</div>`;
+      <div class="hint">Click to buy 1 (shift-click: 10, or 100 of stackable items like bait). Click inventory items to sell 1 for ${Math.round(G.tasks.sellRate() * 100)}% of its value (shift-click: sell all). You have <b>${fmt(G.invCount('coins'))}</b> coins.</div>`;
     body.querySelector('.shopgrid').onclick = e => { const s = e.target.closest('[data-id]'); if (s) U.buy(s.dataset.id, e.shiftKey ? (G.ITEMS[s.dataset.id].stack ? 100 : 10) : 1); };
   };
 
@@ -1126,6 +1126,7 @@
       ${gained.length ? `<div class="sect">Items collected</div><div class="gains">${gained.join('')}</div>` : ''}
       ${G.clog.freshHtml(snap.log || 0)}
       ${G.pets.freshHtml(snap.pets || 0)}
+      ${G.tasks.freshHtml(snap.tasks || 0)}
       ${B.stats ? `<p class="muted">Bank trips: ${B.stats.trips - (snap.trips || 0)} · Kills: ${B.stats.kills - (snap.kills || 0)}</p>` : ''}
       <p class="muted">Status: ${esc(B.active ? (B.paused ? 'paused' : B.status) : B.status)}</p>`;
   };
@@ -1405,6 +1406,7 @@
       <div class="abtns"><button id="s-copy">📋 Copy save code</button><button id="s-paste">📥 Paste save code</button></div>
       <input type="file" id="s-file" accept=".json,application/json,text/plain" style="display:none">
       <div class="sect">Controls</div>
+      <div class="abtns"><button id="s-tutorial">🎓 Replay the tutorial</button></div>
       <div class="help">
         <div><b>Left-click</b> — walk / default action</div>
         <div><b>Right-click</b> — all options</div>

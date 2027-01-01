@@ -37,11 +37,11 @@
     add('coins', p.coins);
     return o;
   };
-  const begin = t => ({ own: owned(), xp: Object.assign({}, G.player.skills), stats: Object.assign({}, B.stats), gained: Object.assign({}, B.stats.gained), progress: B.progress(t), acts: {}, finds: {} });
+  const begin = t => ({ own: owned(), xp: Object.assign({}, G.player.skills), stats: Object.assign({}, B.stats), gained: Object.assign({}, B.stats.gained), progress: B.progress(t), acts: {}, finds: {}, tasks: G.tasks.snap() });
   const minus = (a, b) => { const o = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const d = (a[k] || 0) - (b[k] || 0); if (d) o[k] = d; } return o; };
   const COUNTS = ['trips', 'done', 'voyages', 'lodes'];
   const end = (s, t, n) => {
-    const r = { n, own: minus(owned(), s.own), xp: minus(G.player.skills, s.xp), gained: minus(B.stats.gained, s.gained), counts: {}, progress: B.progress(t) - s.progress, acts: s.acts, finds: s.finds };
+    const r = { n, own: minus(owned(), s.own), xp: minus(G.player.skills, s.xp), gained: minus(B.stats.gained, s.gained), counts: {}, progress: B.progress(t) - s.progress, acts: s.acts, finds: s.finds, tasks: minus(G.tasks.snap(), s.tasks) };
     for (const k of COUNTS) r.counts[k] = (B.stats[k] || 0) - (s.stats[k] || 0);
     // take the rare things out of the averages
     r.rare = new Set();
@@ -106,6 +106,7 @@
       if (pid.startsWith('skill:') && G.OUTFITS[kind]) for (let i = Math.min(4, rolls(n, G.OUTFITS[kind].chance).hits); i > 0; i--) G.outfitGive(kind);
       for (const id in r.finds[pid] || {}) if (!r.rare.has(id)) find(pid, id, round(r.finds[pid][id] * k));
     }
+    G.tasks.fill(r.tasks, k);   // region tasks
     // the world moves on too
     for (const o of G.PATCHES) if (o.crop && o.growLeft > 0) o.growLeft = Math.max(0, o.growLeft - ticks);
     const until = G.tickCount + ticks;

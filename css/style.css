@@ -645,3 +645,69 @@ button.stop:hover:not(:disabled) { background: #6e2828; }
   #pets .pt-grid { grid-template-columns: 1fr; }
   #pets .pt-main { padding: 4px 10px 14px; }
 }
+
+/* ---------- region tasks ---------- */
+#opentasks { position: absolute; right: 154px; top: 4px; padding: 1px 5px; font-size: 14px; background: rgba(30,24,16,.85); }
+#opentasks i { position: absolute; right: -5px; top: -6px; min-width: 15px; padding: 0 3px; border-radius: 8px; background: #c8402a; color: #fff; font: 700 10px/15px system-ui, sans-serif; }
+#rtasks { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
+#rtasks .rt-box { width: min(860px, 94vw); height: min(700px, 90%); display: flex; flex-direction: column; background: #2b2419; border: 2px solid #6a5838; border-radius: 8px; box-shadow: 0 14px 50px rgba(0,0,0,.7); }
+#rtasks .rt-head { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid #4a3d29; }
+#rtasks .rt-head b { font: 700 17px Georgia, serif; color: #e8c14a; flex: 1; }
+#rtasks .rt-back { display: none; }
+#rtasks .rt-total { padding: 9px 12px; border-bottom: 1px solid #4a3d29; }
+#rtasks .rt-total i { display: block; height: 9px; margin-top: 5px; background: #1b1710; border: 1px solid #4a3d29; border-radius: 5px; overflow: hidden; }
+#rtasks .rt-total u { display: block; height: 100%; background: #d9a441; }
+#rtasks .rt-main { flex: 1; display: flex; min-height: 0; }
+#rtasks .rt-list { width: 270px; flex: none; overflow-y: auto; border-right: 1px solid #4a3d29; padding: 6px; }
+#rtasks .rt-list button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 8px; text-align: left; background: none; border-color: transparent; }
+#rtasks .rt-list button:hover { background: #3a3022; }
+#rtasks .rt-list button.cur { background: #4a3d29; }
+#rtasks .rt-list button.full { color: #8fd66a; }
+#rtasks .rt-list b { font-weight: 400; color: #b8ad92; text-align: right; }
+#rtasks .rt-list small { display: block; color: #b8ad92; }
+#rtasks .rt-list b small { color: #e8c14a; letter-spacing: 1px; }
+#rtasks .rt-list p { color: #b8ad92; font-size: 12px; padding: 4px 8px; }
+#rtasks .rt-page { flex: 1; min-width: 0; overflow-y: auto; padding: 12px 16px; }
+#rtasks h3 { margin: 0; font: 700 20px Georgia, serif; color: #e8c14a; }
+#rtasks .rt-sub { color: #b8ad92; margin: 2px 0 10px; }
+#rtasks section { margin-bottom: 16px; }
+#rtasks h4 { display: flex; justify-content: space-between; margin: 0; padding: 4px 0; font: 700 16px Georgia, serif; color: #ffe7a8; border-bottom: 1px solid #6a5838; }
+#rtasks .full h4, #rtasks .full .rt-perk b { color: #8fd66a; }
+#rtasks .rt-perk { padding: 6px 0; color: #b8ad92; }
+#rtasks .rt-perk b { color: #e8c14a; }
+#rtasks .rt-task { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 4px 0; border-top: 1px solid rgba(74,61,41,.5); }
+#rtasks .rt-task > i { width: 20px; height: 20px; flex: none; border: 1px solid #6a5838; border-radius: 4px; background: #1e1912; color: #8fd66a; font-style: normal; line-height: 18px; text-align: center; }
+#rtasks .rt-task > div { flex: 1; min-width: 0; }
+#rtasks .rt-task small { display: block; color: #b8ad92; }
+#rtasks .rt-task.got span { color: #a89d84; }
+#rtasks .rt-task em { font: 700 11px system-ui, sans-serif; color: #15120d; background: #ffd65a; border-radius: 3px; padding: 0 4px; }
+#cltoasts .rt-ic { font-size: 24px; }
+@media (max-width: 700px), (pointer: coarse) {
+  #opentasks { min-width: 40px; height: 40px; font-size: 19px; right: 50px; top: 48px; }   /* second row, beside the pets button */
+  #rtasks button { min-height: 44px; min-width: 44px; }
+}
+@media (max-width: 700px) {   /* the list and the page take turns */
+  #rtasks .rt-box { width: 100%; height: 100%; border: 0; border-radius: 0; }
+  #rtasks.paged .rt-back { display: block; }
+  #rtasks .rt-list { width: 100%; border-right: 0; }
+  #rtasks .rt-list button.cur { background: none; }
+  #rtasks .rt-page, #rtasks.paged .rt-list { display: none; }
+  #rtasks.paged .rt-page { display: block; }
+}
+
+/* ---------- first steps (tutorial) ---------- */
+#tutor { position: absolute; left: 10px; bottom: 56px; width: 270px; z-index: 2; background: rgba(20,16,10,.94); border: 1px solid #d9a441; border-radius: 6px; padding: 8px 10px; color: #e9dfc7; }
+#tutor .tu-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
+#tutor .tu-head b { font: 700 15px Georgia, serif; color: #e8c14a; }
+#tutor .tu-head span { color: #b8ad92; font-size: 12px; }
+#tutor .tu-btns { display: flex; gap: 6px; margin-top: 8px; }
+#tutor .tu-go { flex: 1; background: #6a5226; border-color: #d9a441; color: #ffe7a8; }
+.tu-glow { outline: 2px solid #ffd23a; outline-offset: 1px; animation: pulse 1.4s infinite; }
+@media (max-width: 700px), (pointer: coarse) { #tutor button, #s-tutorial { min-height: 44px; } }
+@media (max-width: 700px) {
+  #tutor { position: static; width: auto; flex: none; }   /* in the side panel, like the goal tracker */
+  #modal { position: fixed; z-index: 40; align-items: flex-start; }   /* the world view is only a strip there: use the full width, and leave the inventory below in reach */
+  #modal .box { width: 100%; max-height: 52%; }
+  #modal button { min-height: 40px; }
+  #modal .head button { min-width: 44px; }
+}

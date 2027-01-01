@@ -17,7 +17,7 @@ Run: `python3 -m http.server 8123`, then http://localhost:8123.
 - Rules: `engine.js` (ticks, paths, inventory, skills, combat, saving), `main.js` (start, loop), `offline.js` (time away, worked out from averages), `market.js` (trading post).
 - Data: `data.js` (skills, items, recipes, monsters), `content.js` (the wider skill set), `gear.js`, `tiers.js`, `outfits.js`, `lore.js` (three original skills), `rebalance.js` (quest levels).
 - World: `world.js` builds all land from a fixed seed (`G.buildWorld`). Region content: `isle.js` Thalvaren, `realm.js` Eldrenn, `sunder.js` Sunderlands, `north.js` Rimewild, `east.js` Solmarch, `west.js` Farrowmark.
-- Quests: `quests.js`, `quests2.js` (early ones), `sagas.js` (cross-region), `questtrack.js` (tracker panel).
+- Quests: `quests.js`, `quests2.js` (early ones), `sagas.js` (cross-region), `questtrack.js` (tracker panel), `regiontasks.js` (task lists and perks per land), `tutorial.js` (first steps for a new character).
 - Automation: `bot.js`, `questbot.js`, `goals.js` (planner), `goalui.js` (its window).
 - Screen: `render.js` (all art), `fx.js` (light, weather), `ui.js` (panels, bank, menus), `wiki.js`, `worldmap.js`, `collog.js`, `bankplus.js`, `companions.js`, `townsfolk.js`, `nametags.js`.
 

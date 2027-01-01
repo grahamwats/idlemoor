@@ -131,9 +131,12 @@
 
   // ------------------------------------------------------------ minimap arrow (called by the renderer)
   G.drawQuestArrow = (c, ox, oy, vw, vh, S) => {
-    const t = G.player && G.player.qtrack; if (!t || !t.arrow) return;
-    const q = G.trackedQuest(); if (!q) return;
-    const tg = G.questTarget(q); if (!tg) return;
+    let tg = G.tutorialTarget && G.tutorialTarget();   // the tutorial comes first while it runs
+    if (!tg) {
+      const t = G.player && G.player.qtrack; if (!t || !t.arrow) return;
+      const q = G.trackedQuest(); if (!q) return;
+      tg = G.questTarget(q); if (!tg) return;
+    }
     const W = vw * S, H = vh * S, pulse = (Math.sin(performance.now() / 180) + 1) / 2;
     const tx = (tg.x - ox + 0.5) * S, ty = (tg.y - oy + 0.5) * S;
     c.save();
