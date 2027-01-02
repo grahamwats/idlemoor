@@ -100,7 +100,7 @@
     const p = {
       x: G.SPAWN.x, y: G.SPAWN.y, px: G.SPAWN.x, py: G.SPAWN.y, dir: 'down', hp: 10, skills,
       inv: new Array(28).fill(null), equip: { weapon: 'bronze_sword', head: null, body: null, legs: null, shield: null, ammo: null, cape: null, neck: null, hands: null, feet: null, ring: null }, ammoQty: 0, coins: 0,
-      prayer: 1, prayers: [], boosts: {}, slayer: null, slay: G.slayer.fresh(), spell: 'auto', clog: { c: {}, f: {} }, tasks: { c: {}, d: {} }, maps: G.maps.empty(), pets: { have: {}, out: null }, stunUntil: 0, sailing: null, lodestones: [], teleporting: null, toolbelt: [], offers: [], lastFoe: null, tut: G.tutorial.fresh(),
+      prayer: 1, prayers: [], boosts: {}, slayer: null, slay: G.slayer.fresh(), spell: 'auto', clog: { c: {}, f: {} }, tasks: { c: {}, d: {} }, maps: G.maps.empty(), ship: G.ship.empty(), pets: { have: {}, out: null }, stunUntil: 0, sailing: null, lodestones: [], teleporting: null, toolbelt: [], offers: [], lastFoe: null, tut: G.tutorial.fresh(),
       bank: { bread: 10, coins: 100 }, path: [], action: null, actionTimer: 0, attackTimer: 0, eatCd: 0,
       style: 'accurate', retaliate: true, splats: [], lastHit: -999, swingAt: 0,
     };
@@ -240,6 +240,7 @@
   };
   G.dropSlot = slot => {
     const p = G.player, x = p.inv[slot]; if (!x) return;
+    if (G.afloat()) return G.msg('It would only sink. Drop it once you are ashore.');
     p.inv[slot] = null; G.dirty.inv = true;
     G.spawnGround(x.id, x.qty, p.x, p.y, false);
   };
@@ -402,6 +403,7 @@
   };
   G.craft = (r, count, opts = {}) => {
     const p = G.player;
+    if (atSea(opts)) return false;
     if (G.lvl(r.skill) < r.lvl) { if (!opts.silent) G.msg(`You need a ${G.SKILL_INFO[r.skill].name} level of ${r.lvl}.`); return false; }
     if (r.tool && !G.bestTool(r.tool)) { if (!opts.silent) G.msg(`You need a ${G.TOOL_NAMES[r.tool]}.`); return false; }
     if (!G.hasInputs(r)) { if (!opts.silent) G.msg("You don't have the materials for that."); return false; }
@@ -425,7 +427,7 @@
   };
   G.lightFire = (logId, opts = {}) => {
     const p = G.player, fl = G.FIRE_LOGS[logId], say = t => { if (!opts.silent) G.msg(t); };
-    if (!fl) return false;
+    if (!fl || atSea(opts)) return false;
     if (!G.bestTool('tinderbox')) { say('You need a tinderbox to light a fire.'); return false; }
     if (G.lvl('firemaking') < fl[0]) { say(`You need a Firemaking level of ${fl[0]} to burn those.`); return false; }
     if (!fireOkTile(p.x, p.y)) { say("You can't light a fire here."); return false; }
@@ -448,7 +450,7 @@
   G.lodeTeleport = (name, opts = {}) => {
     const p = G.player, tw = lodeTown(name);
     if (!tw || !G.lodeActive(name)) { G.msg(`You haven't attuned to the ${name} lodestone yet. Visit it first.`); return false; }
-    if (p.sailing) { G.msg("You can't teleport while at sea."); return false; }
+    if (G.afloat()) { G.msg("You can't teleport while at sea."); return false; }
     p.action = null; p.path = [];
     p.teleporting = { to: name, left: LODE_TICKS, total: LODE_TICKS };
     if (!opts.silent && !G.fastMode) G.msg(`You channel the lodestone network towards ${name}…`);
@@ -475,7 +477,7 @@
   // ---- magic
   G.castTeleport = id => {
     const sp = G.SPELL_BY_ID[id], p = G.player;
-    if (p.sailing) { G.msg("You can't teleport while at sea."); return false; }
+    if (G.afloat()) { G.msg("You can't teleport while at sea."); return false; }
     if (G.lvl('magic') < sp.lvl) { G.msg(`You need a Magic level of ${sp.lvl} to cast ${sp.name}.`); return false; }
     if (!G.hasRunes(sp.runes)) { G.msg(`You don't have the runes to cast ${sp.name}.`); return false; }
     const tw = G.TOWNS.find(t => t.name === sp.town);
@@ -498,27 +500,34 @@
   // ---- sailing
   const seaG = new Float32Array(W * H), seaFrom = new Int32Array(W * H), seaSeen = new Uint32Array(W * H), seaClosed = new Uint32Array(W * H);
   let seaStamp = 0;
-  G.seaPath = (a, b) => {
-    const sea = i => { const t = G.tiles[i]; return t === G.T.WATER || t === G.T.BRIDGE; };
-    seaStamp++;
-    const s = a.y * W + a.x, goal = b.y * W + b.x, open = new Heap();
+  // A search that can be done a bit at a time (ship.js): step(n) gives undefined while unfinished, then the path or null.
+  // `ok(tile)` can close off more water. All searches share the arrays above, so one that was interrupted by another starts again.
+  G.seaSearch = (a, b, ok) => {
+    const sea = i => { const t = G.tiles[i]; return (t === G.T.WATER || t === G.T.BRIDGE) && (!ok || ok(i)); };
+    const s = a.y * W + a.x, goal = b.y * W + b.x;
     const h = (x, y) => Math.hypot(x - b.x, y - b.y) * 1.2;
-    seaSeen[s] = seaStamp; seaG[s] = 0; seaFrom[s] = -1; open.push(h(a.x, a.y), s);
-    let it = 0;
-    while (open.a.length && it++ < 400000) {
-      const cur = open.pop()[1];
-      if (seaClosed[cur] === seaStamp) continue; seaClosed[cur] = seaStamp;
-      if (cur === goal) { const out = []; for (let n = cur; n !== -1; n = seaFrom[n]) out.push({ x: n % W, y: (n / W) | 0 }); return out.reverse(); }
-      const cx = cur % W, cy = (cur / W) | 0;
-      for (const [dx, dy] of DIRS) {
-        const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-        const ni = ny * W + nx; if (!sea(ni) || seaClosed[ni] === seaStamp) continue;
-        const ng = seaG[cur] + (dx && dy ? 1.41 : 1);
-        if (seaSeen[ni] !== seaStamp || ng < seaG[ni]) { seaSeen[ni] = seaStamp; seaG[ni] = ng; seaFrom[ni] = cur; open.push(ng + h(nx, ny), ni); }
+    let open, it, stamp = -1;
+    const begin = () => { stamp = ++seaStamp; open = new Heap(); it = 0; seaSeen[s] = stamp; seaG[s] = 0; seaFrom[s] = -1; open.push(h(a.x, a.y), s); };
+    const step = n => {
+      if (stamp !== seaStamp) begin();
+      while (open.a.length && it++ < 400000) {
+        if (n-- <= 0) return undefined;
+        const cur = open.pop()[1];
+        if (seaClosed[cur] === stamp) continue; seaClosed[cur] = stamp;
+        if (cur === goal) { const out = []; for (let n = cur; n !== -1; n = seaFrom[n]) out.push({ x: n % W, y: (n / W) | 0 }); return out.reverse(); }
+        const cx = cur % W, cy = (cur / W) | 0;
+        for (const [dx, dy] of DIRS) {
+          const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const ni = ny * W + nx; if (!sea(ni) || seaClosed[ni] === stamp) continue;
+          const ng = seaG[cur] + (dx && dy ? 1.41 : 1);
+          if (seaSeen[ni] !== stamp || ng < seaG[ni]) { seaSeen[ni] = stamp; seaG[ni] = ng; seaFrom[ni] = cur; open.push(ng + h(nx, ny), ni); }
+        }
       }
-    }
-    return null;
+      return null;
+    };
+    return { step };
   };
+  G.seaPath = (a, b) => G.seaSearch(a, b).step(Infinity);
   G.routesFrom = dock => G.ROUTES.filter(r => r.a === dock.id || r.b === dock.id).map(r => ({ r, to: G.DOCKS[r.a === dock.id ? r.b : r.a] }));
   G.sail = (from, route, opts = {}) => {
     const p = G.player, to = G.DOCKS[route.a === from.id ? route.b : route.a];
@@ -549,8 +558,10 @@
       const n = s.path[s.i]; G.setDir(p, n.x - p.x, n.y - p.y); p.x = n.x; p.y = n.y;
     }
   }
+  const atSea = opts => { if (!G.player.ship.sea) return false; if (!opts.silent) G.msg("You can't do that from the boat. Land at a dock first."); return true; };
   G.walkTo = (x, y, opts = {}) => {
     const p = G.player;
+    if (p.ship.sea) return G.ship.sailTo(x, y, opts);
     let path = G.findPath(p.x, p.y, x, y, false);
     if (!path) path = G.findPath(p.x, p.y, x, y, true);
     if (!path) { if (!opts.silent) G.msg("I can't reach that."); return false; }
@@ -558,7 +569,7 @@
     return true;
   };
   G.attack = (m, opts = {}) => {
-    if (m.dead) return false;
+    if (m.dead || atSea(opts)) return false;
     const p = G.player;
     p.action = { type: 'attack', mon: m, silent: opts.silent };
     p.path = [];
@@ -566,6 +577,7 @@
   };
   G.pickup = (gi, opts = {}) => {
     const p = G.player;
+    if (atSea(opts)) return false;
     const path = G.findPath(p.x, p.y, gi.x, gi.y, false);
     if (!path) { if (!opts.silent) G.msg("I can't reach that."); gi.bad = true; return false; }
     p.action = { type: 'pickup', item: gi, silent: opts.silent }; p.path = path;
@@ -576,6 +588,8 @@
     const say = t => { if (!silent) G.msg(t); };
     let action;
     if (o.kind === 'decor') { say(G.DECOR[o.type].ex); return false; }
+    if (p.ship.sea && o.kind === 'dock') return G.ship.goDock(o.dock, opts);
+    if (atSea(opts)) return false;
     if (o.kind === 'gate') {
       const g = o.guild, sk = G.SKILL_INFO[g.skill].name;
       say(G.guildOpen(g) ? `The ${g.name}: open to anyone with ${sk} ${g.lvl}. Walk on in.` : `The gate of the ${g.name} stays shut. You need a ${sk} level of ${g.lvl} to enter.`);
@@ -632,6 +646,7 @@
       case 'npc': action = { type: 'npc', obj: o, cb: opts.cb }; break;
       case 'lodestone': action = { type: 'lodestone', obj: o }; break;
       case 'tradepost': action = { type: 'tradepost', obj: o }; break;
+      case 'shipwright': action = { type: 'shipwright', obj: o }; break;
       case 'glimmer': case 'dig': {   // Channelling and Excavation (lore.js)
         const X = G.GATHER_EXT[o.kind], err = X.check(o);
         if (err) { say(err); return false; }
@@ -970,6 +985,7 @@
     const p = G.player;
     p.px = p.x; p.py = p.y;
     if (p.sailing) { sailTick(); return; }
+    if (p.ship.sea) { G.ship.tick(); return; }
     if (p.stunUntil > G.tickCount) { p.path = []; return; }
     if (p.teleporting && teleportTick()) return;
     if (p.path.length) {
@@ -1048,6 +1064,7 @@
     switch (a.type) {
       case 'bank': p.action = null; if (a.cb) a.cb(); else G.ui.openBank(o); return;
       case 'shop': p.action = null; if (a.cb) a.cb(); else G.ui.openShop(o); return;
+      case 'shipwright': p.action = null; G.ship.openYard(); return;
       case 'dock': p.action = null; if (a.cb) a.cb(); else G.ui.openDock(o.dock); return;
       case 'npc': p.action = null; if (a.cb) a.cb(); else if (o.type === 'quest') G.ui.openQuestGiver(o); else G.ui.openSlayer(o); return;
       case 'lodestone': p.action = null; G.activateLode(o); G.ui.openLodestones(); return;
@@ -1103,11 +1120,11 @@
 
   // ------------------------------------------------------------ save / load
   G.save = () => {
-    const p = G.player, B = G.bot;
+    const p = G.player, B = G.bot, at = p.sailing ? G.DOCKS[p.sailing.to].land : p.ship.sea ? G.DOCKS[p.ship.sea.from].land : p;   // at sea: the dock, where any version can load it
     const data = {
       v: 1, world: G.WORLD_VERSION, savedAt: Date.now() - (B.active && !B.paused ? G.backlog || 0 : 0),   /* time not caught up on yet still counts next time */ offline: G.offlineEnabled !== false,
-      player: { x: p.sailing ? G.DOCKS[p.sailing.to].land.x : p.x, y: p.sailing ? G.DOCKS[p.sailing.to].land.y : p.y, hp: p.hp, skills: p.skills, inv: p.inv, equip: p.equip, ammoQty: p.ammoQty, coins: p.coins, bank: p.bank,
-        style: p.style, retaliate: p.retaliate, prayer: p.prayer, slayer: p.slayer, slay: p.slay, maps: p.maps, spell: p.spell, lodestones: p.lodestones, home: p.home, toolbelt: p.toolbelt, offers: p.offers, boxes: G.boxes(), quests: p.quests || {}, qtrack: p.qtrack || null, courierOff: !!p.courierOff, clog: p.clog, goals: p.goals, pets: p.pets, tasks: p.tasks, tut: p.tut },
+      player: { x: at.x, y: at.y, hp: p.hp, skills: p.skills, inv: p.inv, equip: p.equip, ammoQty: p.ammoQty, coins: p.coins, bank: p.bank,
+        style: p.style, retaliate: p.retaliate, prayer: p.prayer, slayer: p.slayer, slay: p.slay, maps: p.maps, ship: G.ship.save(p), spell: p.spell, lodestones: p.lodestones, home: p.home, toolbelt: p.toolbelt, offers: p.offers, boxes: G.boxes(), quests: p.quests || {}, qtrack: p.qtrack || null, courierOff: !!p.courierOff, clog: p.clog, goals: p.goals, pets: p.pets, tasks: p.tasks, tut: p.tut },
       patches: G.PATCHES.map(o => o.crop ? [o.crop, o.growLeft, o.left] : 0), speed: G.speed || 1, skills24: true, skills27: true,
       bot: { active: B.active, paused: B.paused, task: B.task, stats: B.stats, queue: B.queue, qi: B.qi, loop: B.loop, useLodes: B.useLodes, autoGear: B.autoGear },
     };
@@ -1153,6 +1170,7 @@
     p.tasks = G.tasks.load(s.tasks, data);   // older saves have none: quests, lodestones and recorded kills are filled in. Needs p.clog and p.quests
     p.tut = G.tutorial.load(s.tut);   // older saves have none: no tutorial for players who already know the game
     p.maps = G.maps.load(s.maps, data);   // older saves have none
+    p.ship = G.ship.load(s.ship, data); G.ship.restore(p);   // older saves have none: no boat yet. Needs the position, which it changes if they were at sea
     (data.patches || []).forEach((v, i) => { const o = G.PATCHES[i]; if (o && v && G.CROPS[v[0]]) { o.crop = v[0]; o.growLeft = v[1]; o.left = v[2]; } });
     G.speed = [1, 2, 3, 4, 5, 10].includes(data.speed) ? data.speed : 1;
     if (!data.skills24 && G.STARTER_EXTRAS) { for (const [id, q] of G.STARTER_EXTRAS.inv) p.bank[id] = (p.bank[id] || 0) + q; for (const id in G.STARTER_EXTRAS.bank) p.bank[id] = (p.bank[id] || 0) + G.STARTER_EXTRAS.bank[id]; data.newSkills = true; }

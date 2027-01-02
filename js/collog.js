@@ -56,6 +56,8 @@
       page('quest:' + diff, 'act', diff + ' quests', 'quest', 'quests completed', list, { icon: '📜', exact: true });
     }
     for (const g of G.maps.ORDER) page('map:' + g, 'act', G.maps.GRADES[g].name + ' maps', 'map', 'maps finished', G.maps.COSMETICS[g].map(id => [id, `Sometimes in a ${G.maps.GRADES[g].name} chest`]), { icon: '🗺️', exact: true });
+    page('act:salvage', 'act', 'Salvage', 'haul', 'hauls made', G.ship.COSMETICS.map(id => [id, `1 in ${Math.round(1 / G.ship.COSMETIC_CHANCE)} hauls from a wreck`]), { icon: '🪝', exact: true });
+    page('act:chart', 'act', 'Sea chart', 'point', 'points charted', G.ship.CHARTWEAR.map((id, i) => [id, i ? 'Chart all of the sea' : 'Chart half of the sea']), { icon: '🧭', exact: true });
     return pages;
   };
 

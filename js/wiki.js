@@ -57,6 +57,8 @@
     if (drops.length > 12) add('⚔️ Drop', `…and ${drops.length - 12} more monsters`);
     for (const q of G.QUESTS || []) if (q.reward && q.reward.items && q.reward.items[id]) add('📜 Quest', `Reward from ${esc(q.name)}`, `${q.diff} · start with ${esc(G.QUEST_GIVERS[q.giver].name)} in ${esc(G.QUEST_GIVERS[q.giver].town)}`);
     if (it.cosmetic) add('🗺️ Treasure maps', `Sometimes in the chest at the end of a ${G.maps.GRADES[it.cosmetic].name} map`, 'Looks only');
+    for (const z of G.ship.ZONES) { const l = z.loot.find(e => e[0] === id); if (l) add('🪝 Salvage', `${sk('sailing')} ${z.lvl}: wrecks and crates in ${esc(z.name)}`, `${pct(l[1] / z.loot.reduce((a, e) => a + e[1], 0))} of hauls${l[3] > 1 ? `, ${l[2]}–${l[3]} at a time` : ''} · needs your own boat`); }
+    if (it.shipwear) add(G.ship.COSMETICS.includes(id) ? '🪝 Salvage' : '🧭 Sea chart', G.ship.COSMETICS.includes(id) ? 'Now and then in a haul from a wreck' : id === G.ship.CHARTWEAR[0] ? 'Chart half of the sea' : 'Chart all of the sea', 'Looks only');
     if (it.tmap) add('🗺️ Treasure maps', `Monsters and gathering, level ${G.maps.GRADES[it.tmap].lo}${it.tmap === 'farthest' ? ' and up' : ' to ' + G.maps.GRADES[it.tmap].hi}`, 'A small chance each time');
     if (it.mapchest) add('🗺️ Treasure maps', `The last step of a ${G.maps.GRADES[it.mapchest].name} map`, '');
     if (it.outfit) add('✨ Rare', `Turns up now and then while training ${sk(it.outfit)}`, 'One piece you don\'t own yet each time');

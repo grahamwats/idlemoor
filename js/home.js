@@ -53,7 +53,7 @@
   const me = () => G.player, st = () => me().home || (me().home = H.empty());
   H.empty = () => ({ deed: false, rooms: [], put: {} });
   H.has = room => st().rooms.includes(room);
-  H.near = () => { const p = me(); return !p.sailing && p.x >= PLOT.x - 4 && p.x < PLOT.x + PLOT.w + 4 && p.y >= PLOT.y - 4 && p.y < PLOT.y + PLOT.h + 4; };
+  H.near = () => { const p = me(); return !G.afloat() && p.x >= PLOT.x - 4 && p.x < PLOT.x + PLOT.w + 4 && p.y >= PLOT.y - 4 && p.y < PLOT.y + PLOT.h + 4; };
   const joined = (room, rooms) => room === 'garden' ? rooms.includes('hall') : DOORS.some(([a, b]) => (a === room && rooms.includes(b)) || (b === room && rooms.includes(a)));
   const spotsOf = room => Object.values(SPOTS).filter(s => s.room === room);
   H.filled = room => spotsOf(room).filter(s => st().put[s.id]).length;

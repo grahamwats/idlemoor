@@ -16,7 +16,8 @@
   const O = G.offline = { FROM: 3000 };   // shorter absences (15 minutes of play) are simply played out
 
   const running = () => B.active && !B.paused;
-  const steady = t => !!t && (t.kind === 'gather' || t.kind === 'process' || t.kind === 'firemake' || t.kind === 'sail' || (t.kind === 'combat' && t.target !== 'slayer'))
+  const steady = t => !!t && (t.kind === 'gather' || t.kind === 'process' || t.kind === 'firemake' || t.kind === 'sail' || t.kind === 'salvage' || (t.kind === 'combat' && t.target !== 'slayer'))
+    && !(G.ship.at() && t.kind !== 'salvage')   // the bot lands the boat before any other job
     && !G.player.prayers.length && !Object.keys(G.player.boosts).length;   // a potion or prayer wears off first
   const round = x => Math.floor(x) + (Math.random() < x % 1 ? 1 : 0);
   const laps = t => !(t.kind === 'gather' && (t.full === 'drop' || t.skill === 'agility' || B.targetDef(t).pick));   // these never need the bank
@@ -33,6 +34,7 @@
     for (const id in p.bank) add(id, p.bank[id]);
     for (const x of p.inv) if (x) add(x.id, x.qty);
     for (const k in p.boxes || {}) for (const id in p.boxes[k]) add(id, p.boxes[k][id]);
+    for (const id in p.ship.cargo) add(id, p.ship.cargo[id]);
     for (const k in p.equip) add(p.equip[k], k === 'ammo' ? p.ammoQty : 1);
     add('coins', p.coins);
     return o;
@@ -50,6 +52,7 @@
     for (const id of common) r.rare.delete(id);
     if (r.acts['skill:mining']) for (const [id] of G.GEM_TABLE) r.rare.add(id);
     for (const pid in r.acts) { const o = pid.startsWith('skill:') && G.OUTFITS[pid.slice(6)]; if (o) for (const id of o.ids) { delete r.own[id]; r.rare.add(id); } }
+    if (r.acts['act:salvage']) for (const id of G.ship.COSMETICS) r.rare.add(id);
     for (const g of G.maps.ORDER) r.rare.add('map_' + g);   // rolled one by one too
     for (const id in r.gained) if (r.rare.has(G.unnote(id))) { const k = G.unnote(id); r.own[k] = (r.own[k] || 0) - r.gained[id]; if (!r.own[k]) delete r.own[k]; delete r.gained[id]; }
     // only what the job itself brought in may grow: a quest item that turned up during the sample stays a one-off
@@ -108,6 +111,7 @@
       if (pid === 'skill:mining') for (const [id, w] of G.GEM_TABLE) drop(id, G.GEM_CHANCE * w, () => 1, true);
       if (pid.startsWith('skill:')) G.maps.away(kind, n);
       if (pid.startsWith('skill:') && G.OUTFITS[kind]) for (let i = Math.min(4, rolls(n, G.OUTFITS[kind].chance).hits); i > 0; i--) G.outfitGive(kind);
+      if (pid === 'act:salvage') for (let i = rolls(n, G.ship.COSMETIC_CHANCE).hits; i > 0; i--) G.ship.giveCosmetic();
       for (const id in r.finds[pid] || {}) if (!r.rare.has(id)) find(pid, id, round(r.finds[pid][id] * k));
     }
     G.tasks.fill(r.tasks, k);   // region tasks

@@ -91,6 +91,7 @@
       if (o.guild && (o.kind === 'altar' || o.kind === 'hunt')) continue;   // shown as the guild instead
       if (o.kind === 'altar' ) pois.push({ x: o.x, y: o.y, icon: '🌀', col: G.RUNES[o.type].c, minZ: 1.5, labelZ: 5, name: `${G.RUNES[o.type].name.replace(' rune', '')} altar (Runecraft ${G.RECIPE_BY_ID['rc_' + o.type].lvl})` });
       else if (o.kind === 'course') pois.push({ x: o.x, y: o.y, icon: '🏃', col: '#c8823a', minZ: 1.5, labelZ: 5, name: `${G.COURSES[o.type].name} (Agility ${G.COURSES[o.type].lvl})` });
+      else if (o.kind === 'shipwright') pois.push({ x: o.x, y: o.y, icon: '⛵', col: '#3a7ac8', minZ: 2.5, labelZ: 5, name: 'Shipwright' });
       else if (o.kind === 'tradepost') pois.push({ x: o.x, y: o.y, icon: '⚖️', col: '#c9a43a', minZ: 6, labelZ: 99, name: 'Trading post' });
       else if (o.kind === 'lodestone') pois.push({ x: o.x, y: o.y, icon: '🔷', col: '#5ab0ff', minZ: 1.2, labelZ: 99, name: `${o.town} lodestone`, lode: o.town });
       else if (o.kind === 'shrine') pois.push({ x: o.x, y: o.y, icon: '🙏', col: '#b0b8d0', minZ: 10, name: 'Shrine' });
@@ -231,19 +232,19 @@
   };
   function showPop(t, px, py, lode) {
     M.marker = t;
-    const ok = G.walkable(t.x, t.y), el = pop(), on = lode && G.lodeActive(lode);
+    const sea = !!G.ship.at(), ok = sea ? G.ship.water(t.x, t.y) : G.walkable(t.x, t.y), el = pop(), on = lode && G.lodeActive(lode);
     const lodeHtml = !lode ? '' : on
       ? `<div class="wm-btns"><button data-a="lode">🔷 Teleport to the ${lode} lodestone</button></div>`
       : `<div class="wm-lock">🔒 Not attuned yet. Walk into ${lode} to unlock this lodestone.</div>`;
     el.innerHTML = `<div><b>${lode ? `🔷 ${lode}` : G.areaAt(t.x, t.y)}</b></div><div class="wm-c">X ${t.x}, Y ${t.y}</div>${lodeHtml}
-      <div class="wm-btns">${ok ? '<button data-a="walk">🚶 Walk here</button>' : lode ? '' : '<span class="wm-c">Not walkable</span>'}<button data-a="copy">📋 Copy link</button></div>`;
+      <div class="wm-btns">${ok ? `<button data-a="walk">${sea ? '⛵ Sail' : '🚶 Walk'} here</button>` : lode ? '' : `<span class="wm-c">${sea ? 'Land' : 'Not walkable'}</span>`}<button data-a="copy">📋 Copy link</button></div>`;
     el.style.left = Math.min(px + 12, M.cv.clientWidth - 190) + 'px';
     el.style.top = Math.min(py + 12, M.cv.clientHeight - (lode ? 130 : 90)) + 'px';
     el.classList.remove('hidden');
     el.onclick = ev => {
       const a = ev.target.dataset.a;
       if (a === 'lode') { G.ui.manual(); if (G.lodeTeleport(lode)) M.close(); }
-      else if (a === 'walk') { G.ui.manual(); G.walkTo(t.x, t.y); G.msg(`Walking to ${G.areaAt(t.x, t.y)} (${t.x}, ${t.y}).`); M.close(); }
+      else if (a === 'walk') { G.ui.manual(); G.walkTo(t.x, t.y); if (!sea) G.msg(`Walking to ${G.areaAt(t.x, t.y)} (${t.x}, ${t.y}).`); M.close(); }
       else if (a === 'copy') {
         const url = location.href.split('#')[0] + `#map?x=${t.x}&y=${t.y}&z=${+M.z.toFixed(1)}`;
         navigator.clipboard && navigator.clipboard.writeText(url);
@@ -422,6 +423,8 @@
       c.setLineDash([]);
       if (p0.sailing) { const s = p0.sailing; c.strokeStyle = 'rgba(255,230,80,.9)'; c.lineWidth = 2; c.beginPath(); c.moveTo(sx(p0.x + .5), sy(p0.y + .5)); for (let i = s.i; i < s.path.length; i += 3) c.lineTo(sx(s.path[i].x + .5), sy(s.path[i].y + .5)); c.stroke(); }
     }
+
+    G.ship.drawMap(c, sx, sy, z, inView);
 
     // place names: kingdoms and seas when zoomed out, towns always
     if (M.show.labels) {

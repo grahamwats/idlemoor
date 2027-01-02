@@ -40,19 +40,20 @@
     if (t.kind === 'quest') return t.quest === 'all' ? 'Quests: every quest it can do' : `Quest: ${G.QUEST_BY_ID[t.quest].name}`;
     if (t.kind === 'goal') return `Goal: ${G.goals.name(t.goal)}`;
     if (t.kind === 'sail') return t.target === 'best' ? 'Sailing: best route nearby' : `Sailing: ${B.routeName(G.ROUTES[+t.target])}`;
+    if (t.kind === 'salvage') return `Salvage: ${G.ship.ZONES[t.target].name}`;
     const r = G.RECIPE_BY_ID[t.recipe];
     return `${r.verb}: ${r.name}`;
   };
 
   // ---- stop conditions: an amount (items / kills / laps / logs) and/or a level
-  B.unit = t => t.kind === 'goal' ? 'steps done' : t.kind === 'quest' ? 'quests' : t.kind === 'sail' ? 'voyages' : t.kind === 'gather' && t.skill === 'thieving' && G.STALLS[t.target] && G.STALLS[t.target].pick ? 'pockets picked' : t.kind === 'combat' ? 'kills' : t.kind === 'firemake' ? 'logs burned' : t.kind === 'gather' && t.skill === 'agility' ? 'laps' : 'items';
-  B.goalSkill = t => t.kind === 'sail' ? 'sailing' : t.kind === 'gather' ? t.skill : t.kind === 'firemake' ? 'firemaking' : t.kind === 'farm' ? 'farming' : t.kind === 'process' ? (G.RECIPE_BY_ID[t.recipe] || {}).skill : null;
+  B.unit = t => t.kind === 'goal' ? 'steps done' : t.kind === 'quest' ? 'quests' : t.kind === 'sail' ? 'voyages' : t.kind === 'salvage' ? 'hauls' : t.kind === 'gather' && t.skill === 'thieving' && G.STALLS[t.target] && G.STALLS[t.target].pick ? 'pockets picked' : t.kind === 'combat' ? 'kills' : t.kind === 'firemake' ? 'logs burned' : t.kind === 'gather' && t.skill === 'agility' ? 'laps' : 'items';
+  B.goalSkill = t => t.kind === 'sail' || t.kind === 'salvage' ? 'sailing' : t.kind === 'gather' ? t.skill : t.kind === 'firemake' ? 'firemaking' : t.kind === 'farm' ? 'farming' : t.kind === 'process' ? (G.RECIPE_BY_ID[t.recipe] || {}).skill : null;
   B.progress = t => {
     const s = B.stats; if (!s) return 0;
     if (t.kind === 'combat') return s.kills;
     if (t.kind === 'quest') return s.quests || 0;
     if (t.kind === 'goal') return s.steps || 0;
-    if (t.kind === 'firemake' || t.kind === 'sail') return s.done || 0;
+    if (t.kind === 'firemake' || t.kind === 'sail' || t.kind === 'salvage') return s.done || 0;
     if (t.kind === 'farm') return s.gained[t.seed] || 0;
     if (t.kind === 'gather') return t.skill === 'agility' || (t.skill === 'thieving' && B.targetDef(t).pick) ? s.done || 0 : B.products(t).reduce((a, id) => a + (s.gained[id] || 0), 0);
     const r = G.RECIPE_BY_ID[t.recipe];
@@ -86,6 +87,9 @@
       const r = G.ROUTES[+t.target]; if (!r) return 'Unknown route.';
       if (G.lvl('sailing') < r.req) return `You need Sailing level ${r.req} for that route.`;
       if (r.path === null) return 'That sea route is blocked.';
+    } else if (t.kind === 'salvage') {
+      if (!G.ship.ZONES[t.target]) return 'Unknown waters.';
+      const why = G.ship.botLock(t.target); if (why) return why;
     } else if (t.kind === 'goal') {
       if (!G.goals.valid(t.goal)) return 'Unknown goal.';
       if (G.goals.done(t.goal)) return `You have already reached this goal: ${G.goals.name(t.goal)}.`;
@@ -763,7 +767,7 @@
     else processTick(t);
   };
   B._run = runTask;
-  B._h = { busy, nearestObj, objPts, voyage, goBank, isTool, compOf, foodSlot };
+  B._h = { dockObj, busy, nearestObj, objPts, voyage, goBank, isTool, compOf, foodSlot };
 
   G.botTick = () => {
     if (!B.active || B.paused) return;
@@ -771,6 +775,8 @@
     if (B.reached(t)) { B.complete(); return; }
     if (p.sailing) { B.status = 'Sailing…'; return; }
     if (p.teleporting) { B.status = `Teleporting to the ${p.teleporting.to} lodestone…`; return; }
+    if (t.kind === 'salvage') { G.ship.botTick(t); return; }
+    if (G.ship.at()) { G.ship.homeward('Landing your boat first…'); return; }   // every other job starts ashore
     if (t.kind === 'quest') B.questTick(t);
     else if (t.kind === 'goal') B.goalTick(t);
     else runTask(t);

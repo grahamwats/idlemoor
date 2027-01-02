@@ -60,6 +60,6 @@ module.exports = (store = {}) => {
   const code = files.map(f => `\n// ${f}\n` + fs.readFileSync(path.join(root, f), 'utf8')).join('\n;').replace('window.G =', 'var G = window.G =');
   vm.compileFunction(code, names, { filename: 'game.js' })(...names.map(k => window[k]));
   const G = window.G;
-  G.buildWorld(); G.addBossSpawns(); G.addHuntTiers(); G.addQuestGivers(); G.addLoreSites();   // the same order as boot() in main.js
+  G.buildWorld(); G.addBossSpawns(); G.addHuntTiers(); G.addQuestGivers(); G.addLoreSites(); G.ship.addShipwright();   // the same order as boot() in main.js
   return { G, store, document, window, start: () => { const save = G.load(); if (!save) G.newPlayer(); G.spawnMonsters(); return save; } };
 };

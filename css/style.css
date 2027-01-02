@@ -750,6 +750,17 @@ button.stop:hover:not(:disabled) { background: #6e2828; }
 .hm .hm-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .hm .hm-p { margin: 8px 0; }
 .hm > .route { margin-bottom: 8px; }
+/* the player's ship: a bar while at sea, and its window (shipui.js) */
+#shipbar { position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; background: rgba(20,16,10,.94); border: 1px solid #4f8fb0; border-radius: 6px; color: #e9dfc7; white-space: nowrap; }
+#shipbar.hidden { display: none; }
+body:has(#modal:not(.hidden)) #shipbar { display: none; }   /* never over a window or its close button */
+#shipbar .sh-t { margin-right: 6px; } #shipbar small { display: block; color: #b9ad90; }
+#shippic, #shipchart { display: block; max-width: 100%; margin: 0 auto 8px; border: 1px solid #6a5838; border-radius: 4px; }
+#shipchart { width: 100%; image-rendering: pixelated; }
+.hm .sh-no { color: #e08a6a; }
+.hm .sh-z { width: 22px; height: 22px; border-radius: 4px; border: 1px solid #1a1410; flex: none; }
+@media (max-width: 700px), (pointer: coarse) { #shipbar button { min-height: 40px; min-width: 48px; } .hm .route button, .hm .hm-top button { min-height: 40px; } }
+@media (max-width: 700px) { #shipbar { position: fixed; top: 4px; bottom: auto; z-index: 45; } }
 @media (max-width: 700px), (pointer: coarse) {
   #openhome { min-width: 40px; height: 40px; font-size: 19px; right: 142px; top: 48px; }   /* second row, beside the sound button */
   #homebar button { min-height: 40px; min-width: 64px; }
@@ -797,6 +808,8 @@ button.stop:hover:not(:disabled) { background: #6e2828; }
   #xptrack button { min-width: 36px; min-height: 32px; }
   #xptrack .xt-row:nth-child(n+4), #xptrack .xt-sub { display: none; }   /* the two latest skills, short, so it stays clear of your character */
   #homebar { position: absolute; top: 6px; }
+  #shipbar { position: absolute; top: 6px; bottom: auto; }
+  #viewport:has(#shipbar:not(.hidden)) :is(#qtrack, #xptrack) { display: none; }
   #viewport:has(#homebar:not(.hidden)) :is(#qtrack, #xptrack) { display: none; }   /* a clear view while furnishing */
 
   #modal { bottom: var(--side-h, 0px); }

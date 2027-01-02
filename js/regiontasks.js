@@ -94,7 +94,7 @@
     return k;
   };
   T.landAt = (x, y) => { const k = kingdomAt(x, y); return k ? LAND(k) : null; };
-  T.here = () => G.player && !G.player.sailing ? T.landAt(G.player.x, G.player.y) : null;
+  T.here = () => G.player && !G.afloat() ? T.landAt(G.player.x, G.player.y) : null;
 
   // ------------------------------------------------------------ what you have done: c = counts, d = finished tasks
   const P = () => G.player.tasks || (G.player.tasks = { c: {}, d: {} });

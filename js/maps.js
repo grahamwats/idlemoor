@@ -101,7 +101,7 @@
   const dropSlot = G.dropSlot, pickup = G.pickup;
   G.dropSlot = slot => {
     const x = G.player.inv[slot], g = x && G.ITEMS[x.id].tmap;
-    dropSlot(slot); if (!g) return;
+    dropSlot(slot); if (!g || G.player.inv[slot] === x) return;
     const gi = G.ground[G.ground.length - 1]; gi.map = held()[g]; delete held()[g];
     G.msg(`You give up on the ${M.GRADES[g].name} map. Another may turn up now.`);
   };
@@ -136,7 +136,7 @@
   // the land masses the player can get to: home, here, lodestones they have, and every boat their Sailing allows
   M.comps = () => {
     const p = G.player, out = new Set([compAt(G.SPAWN.x, G.SPAWN.y)]), L = G.lvl('sailing');
-    if (!p.sailing && compAt(p.x, p.y) >= 0) out.add(compAt(p.x, p.y));
+    if (!G.afloat() && compAt(p.x, p.y) >= 0) out.add(compAt(p.x, p.y));
     for (const t of G.TOWNS) if (p.lodestones.includes(t.name)) out.add(landOf(stations(t.name).lodestone[0]));
     const dock = i => compAt(G.DOCKS[i].land.x, G.DOCKS[i].land.y);
     for (let more = true; more;) {
@@ -249,7 +249,7 @@
   M.wearing = s => s.items.map(id => G.player.equip[G.ITEMS[id].slot] === id);
   // is the player standing in the right place (for an outfit step, whatever they wear)?
   M.atSpot = g => {
-    const p = G.player, s = M.step(g); if (p.sailing) return false;
+    const p = G.player, s = M.step(g); if (G.afloat()) return false;
     if (s.k === 'place') return nearAny(stations(s.town)[s.at], NEAR.place);
     if (s.k === 'person') return nearAny([G.QUEST_GIVERS[s.id].obj], NEAR.person);
     if (s.k === 'wear') return nearAny(stations(s.town).lodestone, NEAR.wear);
@@ -257,7 +257,7 @@
   };
   M.refusal = g => {   // why digging would not finish the step, or ''
     if (!M.carried(g)) return 'You need the map with you.';
-    if (G.player.sailing) return "You can't dig at sea.";
+    if (G.afloat()) return "You can't dig at sea.";
     if (!M.atSpot(g)) return 'This is not the right spot.';
     const s = M.step(g);
     return s.k === 'wear' && M.wearing(s).includes(false) ? 'The place is right, but your outfit is not.' : '';

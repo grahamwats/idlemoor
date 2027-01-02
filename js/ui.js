@@ -163,7 +163,7 @@
   U.run = o => { if (o.manual !== false) U.manual(); o.fn(); };
 
   const VERB = { tree: 'Chop down', rock: 'Mine', bank: 'Bank', shop: 'Trade', furnace: 'Smelt', anvil: 'Smith', range: 'Cook', fire: 'Cook on',
-    workbench: 'Use', shrine: 'Pray at', stall: 'Steal from', hunt: 'Set trap at', course: 'Run', altar: 'Craft runes at', patch: 'Tend', dock: 'Sail from', npc: 'Talk to', lodestone: 'Teleport from', tradepost: 'Trade at', glimmer: 'Channel', dig: 'Excavate', tinkerbench: 'Tinker at' };
+    workbench: 'Use', shrine: 'Pray at', stall: 'Steal from', hunt: 'Set trap at', course: 'Run', altar: 'Craft runes at', patch: 'Tend', dock: 'Sail from', shipwright: 'Talk to', npc: 'Talk to', lodestone: 'Teleport from', tradepost: 'Trade at', glimmer: 'Channel', dig: 'Excavate', tinkerbench: 'Tinker at' };
   const STATION_NAME = { bank: 'Bank booth', shop: 'General store', furnace: 'Furnace', anvil: 'Anvil', range: 'Cooking range', fire: 'Fire', workbench: 'Workbench', shrine: 'Shrine', tinkerbench: "Tinker's bench" };
   const objName = o => {
     switch (o.kind) {
@@ -181,6 +181,7 @@
       case 'npc': return o.type === 'quest' ? G.QUEST_GIVERS[o.giver].name : G.slayerName ? G.slayerName(o) : 'Slayer master';
       case 'lodestone': return `${o.town} lodestone`;
       case 'tradepost': return 'Trading post';
+      case 'shipwright': return 'Shipwright';
       case 'gate': return `${o.guild.name} gate`;
       case 'decor': return G.DECOR[o.type].name;
       case 'home': return G.home.nameOf(o);
@@ -206,6 +207,7 @@
       }
       case 'dock': return `A dock. Boats sail to ${G.routesFrom(o.dock).map(x => x.to.name).join(', ')}.`;
       case 'npc': return o.type === 'quest' ? `${G.QUEST_GIVERS[o.giver].name} of ${G.QUEST_GIVERS[o.giver].town}. ${G.questMarker(o.giver) === '!' ? 'Looks like they could use some help.' : G.questMarker(o.giver) === '?' ? 'They are waiting to hear from you.' : 'They nod at you.'}` : o.west ? 'Huntswoman Bryony, the Farrowmark slayer master. Hands out tasks against the western beasts (combat 20).' : o.east ? 'Sabre-Captain Idra, the Solmarch slayer master. Hands out double-XP tasks against the sunrise lands\' beasts (Slayer 40, combat 60).' : (o.north ? 'Warden Skarde, slayer master of the Rimewild. Hands out northern tasks (double Slayer XP) once you have Slayer 55 and combat 80.' : o.deep ? 'Huntress Vey, slayer master of the Sunderlands. Hands out the hardest tasks in the world (double Slayer XP) once you have Slayer 75 and combat 90.' : o.realm ? 'Marshal Brigid, slayer master of Eldrenn. Hands out realm tasks (double Slayer XP) once you have Slayer 20 and combat 35.' : o.isle ? 'Warden Kestrel, slayer master of Thalvaren. Hands out island tasks (double Slayer XP) once you have Slayer 50 and combat 60.' : 'A grizzled slayer master. Ask for a task, then kill the monsters assigned.');
+      case 'shipwright': return `Sells a boat of your own at Sailing ${G.ship.LVL}, mends it and fits it out.`;
       case 'tradepost': return 'Buy and sell items with traders across the kingdom. Offers fill over time.';
       case 'gate': return `The gate of the ${o.guild.name}. Members only: ${G.SKILL_INFO[o.guild.skill].name} ${o.guild.lvl} (${G.guildOpen(o.guild) ? 'you qualify' : `you have ${G.lvl(o.guild.skill)}`}). Inside: a bank and everything a ${G.SKILL_INFO[o.guild.skill].name.toLowerCase()} enthusiast needs.`;
       case 'lodestone': return G.lodeActive(o.town) ? `The ${o.town} lodestone hums with power. Use it (or press L anywhere) to teleport to any lodestone you've attuned.` : `A dormant lodestone. Step close to attune it, then teleport back here from anywhere.`;
@@ -231,6 +233,7 @@
       const name = objName(o);
       if (o.kind === 'patch') verb = !o.crop ? 'Plant' : o.growLeft > 0 ? 'Inspect' : 'Harvest';
       if (o.kind === 'home') verb = G.home.verb(o);
+      if (o.kind === 'dock' && G.ship.at()) verb = 'Land at';
       if (o.kind === 'npc') verb = o.type === 'quest' ? 'Talk to' : 'Get task from';
       if (o.kind === 'patch' && o.crop && o.growLeft > 0) out.push({ label: `Inspect ${name}`, html: `Inspect <span class="obj">${esc(name)}</span>`, manual: false, fn: () => G.msg(objExamine(o)) });
       else if (!(o.depleted && o.kind === 'tree') && o.kind !== 'decor') out.push({ label: `${verb} ${name}`, html: `${verb} <span class="obj">${esc(name)}</span>`, fn: () => G.interact(o) });
@@ -243,7 +246,8 @@
       const n = G.ITEMS[g.id].name + (g.qty > 1 ? ` (${fmt(g.qty)})` : '');
       out.push({ label: `Take ${n}`, html: `Take <span class="itm">${esc(n)}</span>`, fn: () => G.pickup(g) });
     }
-    if (tx >= 0 && ty >= 0 && tx < G.W && ty < G.H) out.push({ label: 'Walk here', fn: () => G.walkTo(tx, ty) });
+    out.push(...G.ship.optionsAt(tx, ty));
+    if (tx >= 0 && ty >= 0 && tx < G.W && ty < G.H && !G.ship.at()) out.push({ label: 'Walk here', fn: () => G.walkTo(tx, ty) });
     // examine monsters last
     for (const m of mons) out.push({ label: `Examine ${m.d.name}`, html: `Examine <span class="mon">${esc(m.d.name)}</span>`, manual: false,
       fn: () => G.msg(`${m.d.name} — level ${m.d.lvl}, ${m.d.hp} HP, max hit ${m.d.maxHit}${m.d.aggressive ? ', aggressive' : ''}.`) });
@@ -1012,10 +1016,11 @@
     U.openModal(`${dock.name} — set sail`, obj);
     const L = G.lvl('sailing');
     const list = G.routesFrom(dock).sort((a, b) => a.r.req - b.r.req);
-    $('#modal-body').innerHTML = `<div class="routes">${list.map(({ r, to }) => `<div class="route ${L < r.req ? 'locked' : ''}">⛵<div class="rd"><b>${esc(to.name)}</b>
+    $('#modal-body').innerHTML = `${G.ship.dockRow(dock)}<div class="routes">${list.map(({ r, to }) => `<div class="route ${L < r.req ? 'locked' : ''}">⛵<div class="rd"><b>${esc(to.name)}</b>
       <small>Sailing ${r.req}${L < r.req ? ' 🔒' : ''} · ${r.dist} tiles · fare ${r.fare} gp · ${r.xp} Sailing XP</small></div>
       <button data-to="${to.id}" ${L < r.req ? 'disabled' : ''}>Sail</button></div>`).join('')}</div>
       <div class="hint">Your Sailing level sets which routes you can take and how fast your boat travels. Each voyage gives Sailing XP.</div>`;
+    G.ship.dockWire(dock);
     $('#modal-body').querySelector('.routes').onclick = e => {
       const b = e.target.closest('button[data-to]'); if (!b) return;
       const route = list.find(x => x.to.id === +b.dataset.to).r;
@@ -1261,7 +1266,8 @@
     else if (type === 'combat') opts = [['slayer', '💀 Slayer tasks (auto-assigned)']].concat(Object.entries(G.MONSTERS).sort((a, b) => a[1].lvl - b[1].lvl).map(([k, d]) => [k, `${d.boss ? '👑 ' : ''}${d.name} (level ${d.lvl})${d.aggressive ? ' ⚠' : ''}`]));
     else if (type === 'firemaking') opts = Object.entries(G.FIRE_LOGS).map(([k, [lv]]) => [k, `${G.ITEMS[k].name} (lvl ${lv})${lock(lv, 'firemaking')}`]);
     else if (type === 'quest') opts = [['all', '📜 Every quest it can do']].concat(G.QUESTS.filter(q => G.questState(q.id) !== 'done').map(q => [q.id, `${q.name}${G.questState(q.id) === 'active' ? ' (started)' : G.canStartQuest(q) ? '' : ' 🔒'}`]));
-    else if (type === 'sailing') opts = [['best', '⭐ Best route nearby (auto)']].concat(G.ROUTES.map((r, i) => [r, i]).filter(([r]) => r.path !== null && G.DOCKS[r.a] && G.DOCKS[r.b])
+    else if (type === 'sailing') opts = [['best', '⭐ Best route nearby (auto)']].concat(G.ship.ZONES.map((z, i) => ['salvage:' + i, `Salvage: ${z.name} (lvl ${z.lvl})${G.ship.botLock(i) ? ' 🔒' : ''}`]))
+      .concat(G.ROUTES.map((r, i) => [r, i]).filter(([r]) => r.path !== null && G.DOCKS[r.a] && G.DOCKS[r.b])
       .sort((a, b) => a[0].req - b[0].req || b[0].xp - a[0].xp).map(([r, i]) => [String(i), `${G.DOCKS[r.a].name} ⇄ ${G.DOCKS[r.b].name} (lvl ${r.req})${lock(r.req, 'sailing')}`]));
     else if (type === 'farming') opts = Object.entries(G.CROPS).map(([k, c]) => [k, `${c.name} (lvl ${c.lvl})${lock(c.lvl, 'farming')}`]);
     else opts = G.RECIPES.filter(PROC[type]).sort((a, b) => type === 'smithing' ? (a.station === 'furnace' ? 0 : 1) - (b.station === 'furnace' ? 0 : 1) || a.lvl - b.lvl : 0).map(r => [r.id, `${type === 'smithing' ? (r.station === 'furnace' ? 'Smelt: ' : 'Smith: ') : ''}${r.name} (lvl ${r.lvl})${lock(r.lvl, r.skill)}`]);
@@ -1296,7 +1302,8 @@
       case 'channelling': { const d = G.GLIMMERS[id]; return { lvl: d.lvl, skill: type, icon: d.mote, rows: [`${d.xp} XP a harvest`, 'Motes stack, so it never needs to bank', 'No tool needed'], out: [d.mote], where: nearestOf('glimmer', [id]) }; }
       case 'excavation': { const d = G.DIGSITES[id]; return { lvl: d.lvl, skill: type, icon: 'encrusted_' + d.relics[0], rows: [`${d.xp} XP a dig · a relic about 1 dig in 8`, "Needs a trowel · restore relics at a tinker's bench"], out: d.relics.map(r => 'encrusted_' + r).concat(d.finds.map(f => f[0])), where: nearestOf('dig', [id]) }; }
       case 'agility': { const d = G.COURSES[id]; return { lvl: d.lvl, skill: type, rows: [`${d.xp} XP per lap`, `About ${Math.round(d.lap * G.TICK_MS / 1000)}s a lap`, `Falls hurt up to ${d.dmg}`], where: nearestOf('course', [id]) }; }
-      case 'sailing': { if (id === 'best') return { skill: 'sailing', rows: ['Picks the route with the most XP per minute near you', 'Switches to a better route as you level up', 'Fetches fare money from the bank'] };
+      case 'sailing': { if (id.startsWith('salvage:')) return G.ship.pickInfo(+id.slice(8));
+        if (id === 'best') return { skill: 'sailing', rows: ['Picks the route with the most XP per minute near you', 'Switches to a better route as you level up', 'Fetches fare money from the bank'] };
         const r = G.ROUTES[+id], A = G.DOCKS[r.a], Bd = G.DOCKS[r.b], near = d => G.TOWNS.slice().sort((a, b) => Math.hypot(a.cx - d.x, a.cy - d.y) - Math.hypot(b.cx - d.x, b.cy - d.y))[0];
         return { lvl: r.req, skill: 'sailing', rows: [`${r.xp} Sailing XP a voyage · ${r.dist} tiles`, `Fare ${r.fare} gp each way`, `About ${Math.round(G.bot.sailRate(r) * 60000 / G.TICK_MS)} XP a minute at your level`], where: `${A.name} (${near(A).name}) and ${Bd.name} (${near(Bd).name})` }; }
       case 'firemaking': { const [lv, xp] = G.FIRE_LOGS[id]; return { lvl: lv, skill: type, icon: id, rows: [`${xp} XP per log`, `You own ${fmt(have(id))}`] }; }
@@ -1358,10 +1365,12 @@
     { const sel = $('#a-target'), o = sel.options[sel.selectedIndex], info = o ? U.pickInfo(type, o.value) : null;
       sel.dataset.sel = sel.value;
       $('#a-pick').innerHTML = `<span class="pk">${(TASKS.find(t => t[0] === type) || [, type])[1]}</span>${info && info.icon && G.ITEMS[info.icon] ? iconImg(info.icon) : ''}<b>${o ? esc(o.textContent) : 'Choose…'}</b><small>${info ? esc(info.rows[0] || '') : ''}</small><em>Change ▸</em>`; }
-    const unit = type === 'quest' ? 'quests' : type === 'sailing' ? 'voyages' : type === 'combat' ? 'kills' : type === 'agility' ? 'laps' : type === 'firemaking' ? 'logs burned' : 'items';
+    const hauls = type === 'sailing' && $('#a-target').value.startsWith('salvage:');
+    const unit = type === 'quest' ? 'quests' : hauls ? 'hauls' : type === 'sailing' ? 'voyages' : type === 'combat' ? 'kills' : type === 'agility' ? 'laps' : type === 'firemaking' ? 'logs burned' : 'items';
     $('#a-amt-unit').textContent = unit;
     $('#a-lvl-row').style.display = type === 'combat' || type === 'quest' ? 'none' : '';
     if (type === 'quest') el.innerHTML = '<div class="hint">Starts the quest, then gets everything each step asks for on its own: buys it, gathers it, crafts it from parts or takes it from monsters. Then it travels to the right person, hands it over and claims the reward. "Every quest" moves on to the next quest it can do, and skips any it can\'t manage yet (level too low, monsters too strong).</div>';
+    else if (hauls) el.innerHTML = '<div class="hint">Takes your own boat out from the nearest dock, hauls salvage from the wrecks in this zone, and lands to unload and repair when the hold is full or the hull is low. You must have sailed into the zone yourself first.</div>';
     else if (type === 'sailing') el.innerHTML = '<div class="hint">Sails the route back and forth, paying the fare each way, and gets Sailing XP each time it lands. If the route is on another land mass, it travels there first. It takes fare money from the bank when it runs out.</div>';
     else if (type === 'agility') el.innerHTML = '<div class="hint">Runs laps forever. Eats food from your inventory if a fall hurts you.</div>';
     else if (type === 'firemaking') el.innerHTML = '<div class="hint">Withdraws logs from the bank and lights them in a line nearby, banking for more when you run out.</div>';
@@ -1389,6 +1398,7 @@
   U.readTaskBase = () => {
     const type = $('#a-type').value, target = $('#a-target').value;
     if (type === 'agility') return { kind: 'gather', skill: type, target, full: 'bank' };
+    if (type === 'sailing' && target.startsWith('salvage:')) return { kind: 'salvage', target: +target.slice(8) };
     if (type === 'sailing') return { kind: 'sail', target };
     if (GATHER_T.includes(type)) return { kind: 'gather', skill: type, target, full: $('#a-full').value };
     if (type === 'firemaking') return { kind: 'firemake', log: target };

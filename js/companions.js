@@ -306,13 +306,13 @@
     w.say = e.lines[turn++ % 2]; w.sayUntil = now + 4200; w.nextSay = now + 60000 + Math.random() * 90000;
     if (toPlayer) G.msg(`${e.name}: "${w.say}"`);
   };
-  const at = () => { const p = G.player; return p.sailing ? [p.rx * T + (p.dir === 'left' ? 4 : 28), p.ry * T + 17] : [walker.fx * T + 16, walker.fy * T + 29]; };
+  const at = () => { const p = G.player; return G.afloat() ? [p.rx * T + (p.dir === 'left' ? 4 : 28), p.ry * T + 17] : [walker.fx * T + 16, walker.fy * T + 29]; };
   const drawables = R.addDrawables;
   R.addDrawables = (list, x0, y0, x1, y1, now) => {
     if (drawables) drawables(list, x0, y0, x1, y1, now);
     follow(now); if (!walker) return;
-    const p = G.player, e = P.out();
-    list.push({ y: p.sailing ? p.ry + 0.21 : walker.fy + 0.16, fn: ctx => { const [x, y] = at(); P.draw(ctx, e, x, y, { left: p.sailing ? p.dir === 'left' : walker.left, walking: walker.moving && !p.sailing, now, scale: 0.85 }); } });
+    const p = G.player, e = P.out(), sea = G.afloat();
+    list.push({ y: sea ? p.ry + 0.21 : walker.fy + 0.16, fn: ctx => { const [x, y] = at(); P.draw(ctx, e, x, y, { left: sea ? p.dir === 'left' : walker.left, walking: walker.moving && !sea, now, scale: 0.85 }); } });
   };
   const overlays = R.drawOverlays;
   R.drawOverlays = ctx => { if (overlays) overlays(ctx); if (walker && walker.say) { const [x, y] = at(); R.bubble(ctx, x, y - 24, walker.say, Math.min(160, R.vw / R.zoom - 16)); } };

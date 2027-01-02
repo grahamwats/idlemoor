@@ -439,4 +439,103 @@ test('holding a shop item offers to buy one or many, for the right price', () =>
   } finally { body.querySelector = find; U.showMenu = menu; U.closeModal(); }
 });
 
+// ------------------------------------------------------------ the player's ship (ship.js)
+const S = G.ship;
+const captain = (lvl = 99) => {   // a boat owner standing at the first dock
+  const p = fresh(); max(p); p.skills.sailing = G.XP_TABLE[lvl]; p.inv.fill(null); p.bank = { coins: 1e6 };
+  p.ship.own = true; const d = G.DOCKS[0]; p.x = p.px = d.land.x; p.y = p.py = d.land.y; S.finds(); return p;
+};
+const sail = (n = 4000) => { let k = 0; while (S.at() && S.busy() && k++ < n) G.step(); return k; };
+// safe water: afloat in water of its level, at a dock it may use, or on land
+const sane = p => { if (S.at()) assert(S.water(p.x, p.y) && S.zoneAt(p.x, p.y) <= S.rough()); else assert(G.comp[p.y * G.W + p.x] >= 0); };
+
+test('ship: bought at Sailing 15 from the shipwright, and upgrades use up their materials', () => {
+  const p = captain(14); p.ship.own = false; assert(S.wright);
+  assert(!S.buy()); p.x = S.wright.x; p.y = S.wright.y + 1;
+  assert(!S.buy()); p.skills.sailing = G.XP_TABLE[15]; const had = S.have('coins'); assert(S.buy()); assert.equal(S.have('coins'), had - S.PRICE); assert(!S.buy());
+  for (const k in S.PARTS) for (let n = 0; n < 4; n++) {
+    const t = S.nextTier(k); assert(!S.upgrade(k), 'fitted without materials');
+    for (const id in t.cost) { assert(G.ITEMS[id], id); p.bank[id] = (p.bank[id] || 0) + t.cost[id]; }
+    const was = Object.assign({}, p.bank); assert(S.upgrade(k), t.name);
+    for (const id in t.cost) assert.equal(p.bank[id] || 0, was[id] - t.cost[id], id);
+  }
+  for (const k in S.PARTS) assert(!S.nextTier(k));
+});
+
+test('ship: finds have a fixed place, off the docks and routes, and all their loot exists', () => {
+  fresh(); const list = S.finds(), line = new Set();
+  for (const r of G.ROUTES) for (const t of r.path || []) line.add(t.y * G.W + t.x);
+  for (const f of list) {
+    assert(S.water(f.x, f.y)); assert.equal(S.zoneAt(f.x, f.y), f.zone);
+    for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) assert(!line.has((f.by + y) * G.W + f.bx + x), 'on a route');
+    for (const d of G.DOCKS) assert(G.cheb(d, { x: f.bx, y: f.by }) > 8, d.name);
+  }
+  for (const z of S.ZONES) for (const l of z.loot) assert(G.ITEMS[l[0]], l[0]);
+  for (let z = 0; z < S.ZONES.length; z++) for (const k of ['wreck', 'chart', 'crate']) assert(list.some(f => f.zone === z && f.kind === k), z + k);
+  const other = load(); other.start(); const again = other.G.ship.finds();
+  assert.deepEqual(plain(again.map(f => [f.kind, f.bx, f.by])), plain(list.map(f => [f.kind, f.bx, f.by])));
+});
+
+test('ship: sails to open water, hauls, charts, lands and unloads into the bank', () => {
+  const p = captain(), d = G.DOCKS[0]; assert(S.board(d)); assert(G.afloat());
+  const near = k => S.finds().filter(f => f.kind === k && S.there(f) && f.zone === 0).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+  const w = near('wreck'); S.goFind(w); sail(3000); assert(S.aboard() > 0, 'nothing hauled');
+  const c = near('chart'); S.goFind(c); sail(); assert(p.ship.chart.includes(c.no));
+  const had = p.inv.find(s => s && s.id === 'coins'), coins = had ? had.qty : 0; S.goFind(near('crate')); sail(); assert(G.invCount('coins') > coins);
+  const cargo = Object.assign({}, p.ship.cargo); S.goDock(d); sail(); assert(!S.at());
+  for (const id in cargo) assert.equal(p.bank[id], cargo[id]);
+  assert(p.clog.c['act:salvage'] > 0 && p.clog.c['act:chart'] === 1);
+});
+
+test('ship: cannot reach rough water or docks the fares would not', () => {
+  const p = captain(15); S.board(G.DOCKS[0]);
+  const rough = S.finds().find(f => f.zone >= 2); assert(!S.goFind(rough)); assert(!S.sailTo(rough.x, rough.y));
+  const shut = G.DOCKS.filter(d => !S.docks(0).includes(d)); assert(shut.length);
+  for (const d of shut) { assert(!S.goDock(d)); assert(!S.sailTo(d.x, d.y)); }
+  const open = G.DOCKS.filter(d => G.ROUTES.some(r => r.req <= 15 && [r.a, r.b].includes(d.id)));
+  for (const d of S.docks(0)) assert(open.includes(d) || d.id === 0, d.name);
+  G.walkTo(p.x, p.y); sane(p);
+});
+
+test('ship: a worn out hull is towed in for a fee, and nothing is lost', () => {
+  const p = captain(); S.board(G.DOCKS[0]); p.ship.cargo = { oak_logs: 7 }; p.inv[3] = { id: 'bronze_axe', qty: 1 };
+  const f = S.finds().filter(k => k.zone === 3 && k.kind === 'chart')[0]; S.goFind(f);
+  for (let k = 0; k < 6000 && S.at(); k++) { if (S.zoneAt(p.x, p.y) > 0) p.ship.hp = 0.01; G.step(); }
+  assert(!S.at()); assert.equal(p.bank.oak_logs, 7); assert.equal(p.inv[3].id, 'bronze_axe'); assert(p.bank.coins < 1e6); assert.equal(p.ship.hp, S.max()); sane(p);
+  const q = captain(); q.bank = {}; S.board(G.DOCKS[0]); q.ship.hp = 0.01; S.goFind(f); for (let k = 0; k < 6000 && S.at(); k++) G.step(); assert(!S.at()); assert(!(q.bank.coins < 0));
+});
+
+test('ship: a long trip never holds up a tick, and a save at sea reloads on the water', () => {
+  const p = captain(); S.board(G.DOCKS[0]); let worst = 0;
+  const far = S.finds().slice().sort((a, b) => Math.hypot(b.x - p.x, b.y - p.y) - Math.hypot(a.x - p.x, a.y - p.y))[0];
+  p.ship.up.hull = 4; p.ship.hp = S.max(); S.goFind(far); assert(S.at().search || S.at().path.length);
+  for (let k = 0; k < 250; k++) { const t = process.hrtime.bigint(); S.tick(); worst = Math.max(worst, Number(process.hrtime.bigint() - t) / 1e6); }
+  assert(S.at().path.length > 50, 'not under way'); assert(worst < 120, `a tick took ${worst} ms`);
+  p.ship.cargo = { oak_logs: 3 }; const at = [p.x, p.y]; G.save(); game.start(); const q = G.player;
+  assert(S.at()); assert.deepEqual([q.x, q.y], at); assert.equal(q.ship.cargo.oak_logs, 3); sane(q);
+  S.goDock(S.nearestDock()); sail(); assert(!S.at()); assert.equal(q.bank.oak_logs, 3);
+});
+
+test('ship: old saves load without one, and broken ship data does no harm', () => {
+  const p = fresh(); G.save(); const d = JSON.parse(store[G.SAVE_KEY]); delete d.player.ship;
+  store[G.SAVE_KEY] = JSON.stringify(d); game.start(); assert.equal(G.player.ship.own, false); sane(G.player);
+  for (const bad of [null, 7, { own: true, up: { hull: 99 }, hp: 'x', cargo: { nope: 4 }, chart: 'a', zones: [99], sea: { from: 999, x: -4, y: 1 } }]) {
+    d.player.ship = bad; store[G.SAVE_KEY] = JSON.stringify(d); game.start(); assert(!S.at()); sane(G.player); for (let k = 0; k < 5; k++) G.step();
+  }
+});
+
+test('ship: the autopilot salvages only zones visited by hand, awake and away', () => {
+  const p = captain(); p.ship.up = { hull: 2, sails: 3, hold: 1, hook: 3 }; p.ship.hp = S.max(); const B = G.bot, t = z => ({ kind: 'salvage', target: z });
+  assert(B.validate(t(1))); p.ship.zones = [0, 1]; assert.equal(B.validate(t(1)), null); assert(B.validate(t(2)));
+  B.start(t(1)); assert(B.describe(t(1)).includes(S.ZONES[1].name));
+  for (let k = 0; k < 12000 && B.active; k++) { G.step(); if (k % 50 === 0) sane(p); }
+  assert(B.active, B.status); assert(B.stats.done > 40, 'hauls ' + B.stats.done); assert(B.stats.trips >= 1);
+  assert.deepEqual(plain(p.ship.zones), [0, 1]);
+  const count = () => S.ZONES[1].loot.reduce((a, l) => a + (p.bank[l[0]] || 0), 0), had = count(), done = B.stats.done, log = p.clog.c['act:salvage'];
+  let left = 60000; for (const n of G.offline.plan(() => left)) left -= n;
+  assert(B.active, B.status); assert(B.stats.done > done * 2, `${done} then ${B.stats.done}`); assert(count() > had); assert.equal(p.clog.c['act:salvage'] - log, B.stats.done - done); assert(p.bank.coins >= 0);
+  const rate = (B.stats.done - done) / 60000, awake = done / 12000; assert(rate > awake * 0.6 && rate < awake * 1.6, `${awake} awake, ${rate} away`);
+  B.start({ kind: 'sail', target: 'best' }); for (let k = 0; k < 4000 && S.at(); k++) G.step(); assert(!S.at(), 'other jobs land first'); B.stop();
+});
+
 console.log(failed ?`${failed} failed` : 'All passed');

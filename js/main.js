@@ -58,9 +58,9 @@
 
   function boot() {
     G.buildWorld();
-    G.addBossSpawns(); G.addHuntTiers(); G.addQuestGivers(); G.addLoreSites();
+    G.addBossSpawns(); G.addHuntTiers(); G.addQuestGivers(); G.addLoreSites(); G.ship.addShipwright();
     const save = G.load();
-    setTimeout(() => { for (const r of G.ROUTES) if (r.path === undefined) r.path = G.seaPath(G.DOCKS[r.a].sea, G.DOCKS[r.b].sea); }, 1500);
+    setTimeout(() => { for (const r of G.ROUTES) if (r.path === undefined) r.path = G.seaPath(G.DOCKS[r.a].sea, G.DOCKS[r.b].sea); G.ship.finds(); }, 1500);
     if (!save) G.newPlayer();
     G.spawnMonsters();
 

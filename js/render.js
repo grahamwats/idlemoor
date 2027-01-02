@@ -1122,6 +1122,7 @@
         if (sk && sk.icon) { ctx.font = '8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(sk.icon, sx + 16, sy - 6.5); }
         break;
       }
+      case 'shipwright': G.ship.drawWright(ctx, cx, sy, now); break;
       case 'tradepost': sprite(ctx, P => {
         // the trading post: a marble pavilion with a blue roof, columns and gold scales over the counter
         P.rect(sx - 5, sy + 23, 42, 5.5, '#9a948a', 1);
@@ -2016,6 +2017,7 @@
         else if (o.kind === 'fish') drawFishSpot(ctx, o, sx, sy, now);
         else drawStation(ctx, o, sx, sy, now);
       } else if (d.m) drawMonster(ctx, d.m, d.m.rx * T + 16, d.m.ry * T + 29, now);
+      else if (G.ship.at()) G.ship.drawOwn(ctx, prx * T + 16, pry * T + 18, p.dir === 'left', now, c => drawHuman(c, prx * T + 16, pry * T + 18, Object.assign(playerLook(p, now), { walking: false })));
       else if (p.sailing) { drawBoat(ctx, prx * T + 16, pry * T + 22, p.dir === 'left', now, true); drawHuman(ctx, prx * T + 16, pry * T + 18, Object.assign(playerLook(p, now), { walking: false })); }
       else {
         drawHuman(ctx, prx * T + 16, pry * T + 29, Object.assign(playerLook(p, now), { walking: p.x !== p.px || p.y !== p.py }));

@@ -89,7 +89,7 @@
   function markTick(now) {
     if (!mark) return;
     const p = G.player, f = mark.f;
-    if (now > mark.until || p.sailing || G.player.action) { mark = null; return; }
+    if (now > mark.until || G.afloat() || G.player.action) { mark = null; return; }
     if (Math.hypot(p.x - f.fx, p.y - f.fy) > 1.6 || (p.path && p.path.length)) return;
     if (p.stunUntil > G.tickCount) return;
     mark = null;
