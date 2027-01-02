@@ -73,7 +73,7 @@
     if (save && save.bot && save.bot.active && save.bot.task) {
       const B = G.bot;
       B.task = save.bot.task; B.active = true; B.paused = !!save.bot.paused; B.state = 'work';
-      B.stats = save.bot.stats || B.newStats();
+      B.stats = save.bot.stats || B.newStats(); B.prep = +save.bot.prep || 0;
       B.status = B.paused ? 'Paused — you have control' : 'Resuming…';
       if (B.validate(B.task)) { B.active = false; B.status = 'Idle'; }
     }

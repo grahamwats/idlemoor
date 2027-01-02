@@ -16,7 +16,7 @@
   const O = G.offline = { FROM: 3000 };   // shorter absences (15 minutes of play) are simply played out
 
   const running = () => B.active && !B.paused;
-  const steady = t => !!t && (t.kind === 'gather' || t.kind === 'process' || t.kind === 'firemake' || t.kind === 'sail' || t.kind === 'salvage' || (t.kind === 'combat' && t.target !== 'slayer'))
+  const steady = t => !!t && !B.prep && (t.kind === 'gather' || t.kind === 'process' || t.kind === 'firemake' || t.kind === 'sail' || t.kind === 'salvage' || (t.kind === 'combat' && t.target !== 'slayer'))
     && !(G.ship.at() && t.kind !== 'salvage')   // the bot lands the boat before any other job
     && !G.player.prayers.length && !Object.keys(G.player.boosts).length;   // a potion or prayer wears off first
   const round = x => Math.floor(x) + (Math.random() < x % 1 ? 1 : 0);

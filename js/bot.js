@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 (function () {
   const B = G.bot = { active: false, paused: false, task: null, state: 'work', status: 'Idle', stats: null,
-    queue: [], qi: -1, loop: false, useLodes: true, autoGear: true };
+    queue: [], qi: -1, loop: false, useLodes: true, autoGear: true, prep: 0 };   // prep: the loadout still to be loaded before the task begins (loadouts.js)
 
   B.newStats = () => ({ ticks: 0, trips: 0, kills: 0, done: 0, gained: {}, xpStart: Object.assign({}, G.player.skills) });
   G.onGain = (id, qty) => { if (B.active && !B.paused && qty > 0) B.stats.gained[id] = (B.stats.gained[id] || 0) + qty; };
@@ -30,7 +30,7 @@
     }
   };
 
-  B.describe = t => { try { return describe(t); } catch (e) { return 'Unknown task'; } };
+  B.describe = t => { try { const lo = t && t.loadout && G.loadouts.get(t.loadout); return describe(t) + (lo ? ` (with “${lo.name}”)` : ''); } catch (e) { return 'Unknown task'; } };
   const describe = t => {
     if (!t) return '';
     if (t.kind === 'gather') return `${G.SKILL_INFO[t.skill].name}: ${B.targetDef(t).name}${t.full === 'drop' ? ' (drop)' : ''}`;
@@ -110,12 +110,12 @@
 
   B.start = (t, fromQueue) => {
     if (!fromQueue) B.qi = -1;
-    const err = B.validate(t) || (B.reached(Object.assign({}, t, { amount: 0 })) ? `Already at level ${t.untilLvl}.` : null);
+    const err = B.validate(t) || (t.loadout && !G.loadouts.get(t.loadout) ? 'The loadout for this task was deleted.' : null) || (B.reached(Object.assign({}, t, { amount: 0 })) ? `Already at level ${t.untilLvl}.` : null);
     if (err) { G.msg(err, 'bad'); B.status = err; return false; }
-    B.task = t; B.active = true; B.paused = false; B.state = 'work';
-    if (t.kind === 'combat' && B.autoGear) { const d = B.combatFoe(t); if (d && B.betterWeapon(d)) B.state = 'bank'; }
-    if (t.kind === 'gather' && (t.skill === 'woodcutting' || t.skill === 'mining') && B.betterBox(t)) B.state = 'bank';
-    if (t.kind === 'process' && G.RECIPE_BY_ID[t.recipe] && B.betterBox({ products: Object.keys(G.RECIPE_BY_ID[t.recipe].inputs) })) B.state = 'bank'; B.stats = B.newStats(); B.status = 'Starting…'; B.patches = null; B.sailRoute = null; B.sailOut = false;
+    B.task = t; B.active = true; B.paused = false; B.state = 'work'; B.prep = t.loadout || 0;
+    if (t.kind === 'combat' && B.autoGear && !t.loadout) { const d = B.combatFoe(t); if (d && B.betterWeapon(d)) B.state = 'bank'; }
+    if (t.kind === 'gather' && (t.skill === 'woodcutting' || t.skill === 'mining') && !t.loadout && B.betterBox(t)) B.state = 'bank';
+    if (t.kind === 'process' && !t.loadout && G.RECIPE_BY_ID[t.recipe] && B.betterBox({ products: Object.keys(G.RECIPE_BY_ID[t.recipe].inputs) })) B.state = 'bank'; B.stats = B.newStats(); B.status = 'Starting…'; B.patches = null; B.sailRoute = null; B.sailOut = false;
     B.sub = null; B.subKey = ''; B.qCur = null; B.qBlocked = {}; B.gs = null;
     G.player.action = null; G.player.path = [];
     G.msg(`Automation started — ${B.describe(t)}${B.goalText(t) ? ` (until ${B.goalText(t)})` : ''}.`, 'bot');
@@ -267,7 +267,7 @@
   B.combatFoe = t => { const k = t.target === 'slayer' ? (G.player.slayer && G.player.slayer.left > 0 ? G.player.slayer.type : null) : t.target; return k && G.MONSTERS[k]; };
   const goBank = cb0 => {
     const cb = () => {
-      if (B.autoGear) {
+      if (B.autoGear && !(B.task && B.task.loadout)) {   // a loadout is the player's own choice of gear
         const ct = B.sub || B.task, d = ct && ct.kind === 'combat' && B.combatFoe(ct);
         const g = ct && ct.kind === 'gather' && G.OUTFITS && G.OUTFITS[ct.skill] ? ct.skill : null;
         if (g) { const r = G.equipBest(g); if (r.changed) G.msg(`The bot dresses for ${G.SKILL_INFO[g].name}: ${r.msg}`, 'bot'); }
@@ -775,8 +775,9 @@
     if (B.reached(t)) { B.complete(); return; }
     if (p.sailing) { B.status = 'Sailing…'; return; }
     if (p.teleporting) { B.status = `Teleporting to the ${p.teleporting.to} lodestone…`; return; }
-    if (t.kind === 'salvage') { G.ship.botTick(t); return; }
+    if (t.kind === 'salvage' && !B.prep) { G.ship.botTick(t); return; }
     if (G.ship.at()) { G.ship.homeward('Landing your boat first…'); return; }   // every other job starts ashore
+    if (B.prep) { G.loadouts.botTick(); return; }
     if (t.kind === 'quest') B.questTick(t);
     else if (t.kind === 'goal') B.goalTick(t);
     else runTask(t);

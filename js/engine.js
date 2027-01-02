@@ -100,7 +100,7 @@
     const p = {
       x: G.SPAWN.x, y: G.SPAWN.y, px: G.SPAWN.x, py: G.SPAWN.y, dir: 'down', hp: 10, skills,
       inv: new Array(28).fill(null), equip: { weapon: 'bronze_sword', head: null, body: null, legs: null, shield: null, ammo: null, cape: null, neck: null, hands: null, feet: null, ring: null }, ammoQty: 0, coins: 0,
-      prayer: 1, prayers: [], boosts: {}, slayer: null, slay: G.slayer.fresh(), spell: 'auto', clog: { c: {}, f: {} }, tasks: { c: {}, d: {} }, maps: G.maps.empty(), ship: G.ship.empty(), pets: { have: {}, out: null }, stunUntil: 0, sailing: null, lodestones: [], teleporting: null, toolbelt: [], offers: [], lastFoe: null, tut: G.tutorial.fresh(),
+      prayer: 1, prayers: [], boosts: {}, slayer: null, slay: G.slayer.fresh(), spell: 'auto', clog: { c: {}, f: {} }, tasks: { c: {}, d: {} }, maps: G.maps.empty(), ship: G.ship.empty(), loadouts: G.loadouts.empty(), pets: { have: {}, out: null }, stunUntil: 0, sailing: null, lodestones: [], teleporting: null, toolbelt: [], offers: [], lastFoe: null, tut: G.tutorial.fresh(),
       bank: { bread: 10, coins: 100 }, path: [], action: null, actionTimer: 0, attackTimer: 0, eatCd: 0,
       style: 'accurate', retaliate: true, splats: [], lastHit: -999, swingAt: 0,
     };
@@ -1124,9 +1124,9 @@
     const data = {
       v: 1, world: G.WORLD_VERSION, savedAt: Date.now() - (B.active && !B.paused ? G.backlog || 0 : 0),   /* time not caught up on yet still counts next time */ offline: G.offlineEnabled !== false,
       player: { x: at.x, y: at.y, hp: p.hp, skills: p.skills, inv: p.inv, equip: p.equip, ammoQty: p.ammoQty, coins: p.coins, bank: p.bank,
-        style: p.style, retaliate: p.retaliate, prayer: p.prayer, slayer: p.slayer, slay: p.slay, maps: p.maps, ship: G.ship.save(p), spell: p.spell, lodestones: p.lodestones, home: p.home, toolbelt: p.toolbelt, offers: p.offers, boxes: G.boxes(), quests: p.quests || {}, qtrack: p.qtrack || null, courierOff: !!p.courierOff, clog: p.clog, goals: p.goals, pets: p.pets, tasks: p.tasks, tut: p.tut },
+        style: p.style, retaliate: p.retaliate, prayer: p.prayer, slayer: p.slayer, slay: p.slay, maps: p.maps, ship: G.ship.save(p), spell: p.spell, lodestones: p.lodestones, home: p.home, toolbelt: p.toolbelt, offers: p.offers, boxes: G.boxes(), quests: p.quests || {}, qtrack: p.qtrack || null, courierOff: !!p.courierOff, clog: p.clog, goals: p.goals, pets: p.pets, tasks: p.tasks, tut: p.tut, loadouts: p.loadouts },
       patches: G.PATCHES.map(o => o.crop ? [o.crop, o.growLeft, o.left] : 0), speed: G.speed || 1, skills24: true, skills27: true,
-      bot: { active: B.active, paused: B.paused, task: B.task, stats: B.stats, queue: B.queue, qi: B.qi, loop: B.loop, useLodes: B.useLodes, autoGear: B.autoGear },
+      bot: { active: B.active, paused: B.paused, task: B.task, stats: B.stats, queue: B.queue, qi: B.qi, loop: B.loop, useLodes: B.useLodes, autoGear: B.autoGear, prep: B.prep },
     };
     try { localStorage.setItem(G.SAVE_KEY, JSON.stringify(data)); } catch (e) { /* storage full or blocked */ }
   };
@@ -1170,6 +1170,7 @@
     p.tasks = G.tasks.load(s.tasks, data);   // older saves have none: quests, lodestones and recorded kills are filled in. Needs p.clog and p.quests
     p.tut = G.tutorial.load(s.tut);   // older saves have none: no tutorial for players who already know the game
     p.maps = G.maps.load(s.maps, data);   // older saves have none
+    p.loadouts = G.loadouts.load(s.loadouts);   // older saves have none: all ten slots are free
     p.ship = G.ship.load(s.ship, data); G.ship.restore(p);   // older saves have none: no boat yet. Needs the position, which it changes if they were at sea
     (data.patches || []).forEach((v, i) => { const o = G.PATCHES[i]; if (o && v && G.CROPS[v[0]]) { o.crop = v[0]; o.growLeft = v[1]; o.left = v[2]; } });
     G.speed = [1, 2, 3, 4, 5, 10].includes(data.speed) ? data.speed : 1;

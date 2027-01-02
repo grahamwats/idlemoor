@@ -45,7 +45,7 @@ test('a save loads back the same',() => {
 test('an old save without the newer parts still loads, and proves what it can', () => {
   const p = fresh(); max(p); p.coins = 77; p.lodestones.push('Haymere'); p.quests = { feast: { s: -1, n: 0 } }; p.clog.c['mob:grimtusk'] = 2;
   G.save(); const d = JSON.parse(store[G.SAVE_KEY]);
-  for (const k of ['tasks', 'goals', 'pets', 'tut', 'qtrack', 'offers', 'boxes', 'toolbelt']) delete d.player[k];
+  for (const k of ['tasks', 'goals', 'pets', 'tut', 'qtrack', 'offers', 'boxes', 'toolbelt', 'loadouts']) delete d.player[k];
   store[G.SAVE_KEY] = JSON.stringify(d);
   const save = game.start(), T = G.tasks;
   assert.equal(G.player.coins, 77); assert.equal(save.newTasks, true);
@@ -536,6 +536,112 @@ test('ship: the autopilot salvages only zones visited by hand, awake and away', 
   assert(B.active, B.status); assert(B.stats.done > done * 2, `${done} then ${B.stats.done}`); assert(count() > had); assert.equal(p.clog.c['act:salvage'] - log, B.stats.done - done); assert(p.bank.coins >= 0);
   const rate = (B.stats.done - done) / 60000, awake = done / 12000; assert(rate > awake * 0.6 && rate < awake * 1.6, `${awake} awake, ${rate} away`);
   B.start({ kind: 'sail', target: 'best' }); for (let k = 0; k < 4000 && S.at(); k++) G.step(); assert(!S.at(), 'other jobs land first'); B.stop();
+});
+
+// ------------------------------------------------------------ loadouts
+const LO = G.loadouts;
+const ownedAll = () => {   // everything, wherever it is; notes count as the item
+  const p = G.player, o = {}, add = (id, n) => { if (n) { id = G.unnote(id); o[id] = (o[id] || 0) + n; } };
+  for (const id in p.bank) add(id, p.bank[id]);
+  for (const x of p.inv) if (x) add(x.id, x.qty);
+  for (const k in p.boxes) for (const id in p.boxes[k]) add(id, p.boxes[k][id]);
+  for (const k in p.equip) if (p.equip[k]) add(p.equip[k], k === 'ammo' ? p.ammoQty : 1);
+  return o;
+};
+const gearOf = (slot, f = () => true) => Object.keys(G.ITEMS).filter(k => G.ITEMS[k].slot === slot && !G.ITEMS[k].noted && f(G.ITEMS[k]));
+const holding = () => G.boxes() && plain((({ inv, equip, ammoQty, bank, boxes, style, spell, prayers }) => ({ inv, equip, ammoQty, bank, boxes, style, spell, prayers }))(G.player));
+const ARROW = gearOf('ammo')[0], FOOD = Object.keys(G.ITEMS).find(k => G.ITEMS[k].food && G.noteOf(k));
+
+test('loadouts: loading at a bank brings the whole setup back, notes as notes', () => {
+  const p = fresh(); max(p); p.prayer = 50; p.inv.fill(null); const pr = G.PRAYERS[0].id, sp = G.SPELLS.find(s => s.type === 'combat').id;
+  p.equip.ammo = ARROW; p.ammoQty = 120; p.bank = { [FOOD]: 30 };
+  p.inv[3] = { id: FOOD, qty: 1 }; p.inv[9] = { id: G.noteOf(FOOD), qty: 12 }; p.style = 'defensive'; p.spell = sp; p.prayers = [pr];
+  const lo = LO.add('  Night   watch ', FOOD), was = holding(), all = ownedAll(); assert.equal(lo.name, 'Night watch');
+  G.depositAll(); G.depositWorn(); p.style = 'accurate'; p.spell = 'auto'; p.prayers = [];
+  const r = LO.use(lo.id, true); assert(r.ok); assert.deepEqual(plain([r.short, r.blocked, r.notes]), [[], [], []]);
+  assert.deepEqual(holding(), was); assert.deepEqual(ownedAll(), all);
+});
+
+test('loadouts: what is missing or too hard to wear is listed, and the rest is loaded', () => {
+  const p = fresh(), hard = gearOf('head', it => it.req && Object.values(it.req)[0] > 20)[0]; max(p); p.inv.fill(null); p.bank = {};
+  p.equip.head = hard; p.equip.ammo = ARROW; p.ammoQty = 100; for (let i = 0; i < 5; i++) p.inv[i] = { id: FOOD, qty: 1 };
+  const lo = LO.add('A', FOOD); p.ammoQty = 40; p.inv[0] = p.inv[1] = null; for (const s in G.ITEMS[hard].req) p.skills[s] = 0;
+  const all = ownedAll(), r = LO.use(lo.id, true);
+  assert(r.ok); assert.deepEqual(plain(Object.fromEntries(r.short)), { [ARROW]: 60, [FOOD]: 2 }); assert.equal(r.blocked[0][0], hard);
+  assert.equal(p.equip.head, null); assert.equal(p.bank[hard], 1); assert.equal(p.ammoQty, 40); assert.equal(G.invCount(FOOD), 3); assert.deepEqual(ownedAll(), all);
+  assert(LO.text(r).includes(G.ITEMS[FOOD].name) && LO.text(r).includes(G.ITEMS[hard].name));
+});
+
+test('loadouts: away from a bank only carried items are used, and a full pack stops it untouched', () => {
+  const p = fresh(); max(p); p.inv.fill(null); const [w1, w2] = gearOf('weapon', it => !it.twoHanded && !it.stack); const big = gearOf('weapon', it => it.twoHanded)[0], sh = gearOf('shield')[0];
+  p.equip.weapon = big; p.equip.shield = null; p.bank = { [FOOD]: 9 }; p.inv[0] = { id: FOOD, qty: 1 }; const lo = LO.add('Big', big);
+  p.equip.weapon = w1; p.equip.shield = sh; p.inv.fill(null); p.inv[5] = { id: big, qty: 1 }; p.inv[6] = { id: G.noteOf(FOOD), qty: 3 };
+  for (let i = 0; i < 28; i++) if (!p.inv[i]) p.inv[i] = { id: w2, qty: 1 };
+  const was = holding(), no = LO.use(lo.id, false); assert(!no.ok && /1 more free inventory space /.test(no.why), no.why); assert.deepEqual(holding(), was);
+  p.inv[0] = null; const all = ownedAll(), r = LO.use(lo.id, false);
+  assert(r.ok, r.why); assert.equal(p.equip.weapon, big); assert.equal(p.equip.shield, null); assert.deepEqual(plain(r.short), [[FOOD, 1]]);
+  assert.equal(p.bank[FOOD], 9); assert.equal(G.invCount(G.noteOf(FOOD)), 3); assert.deepEqual(ownedAll(), all);
+});
+
+test('loadouts: a gizmo stays carried, or the bank load stops before anything moves', () => {
+  const p = fresh(), giz = Object.keys(G.ITEMS).find(k => G.ITEMS[k].gizmo); p.inv.fill(null); p.bank = {};
+  for (let i = 0; i < 28; i++) p.inv[i] = { id: FOOD, qty: 1 };
+  const lo = LO.add('Full', FOOD); p.inv[4] = { id: giz, qty: 1 }; p.bank[FOOD] = 1;
+  const was = holding(), no = LO.use(lo.id, true); assert(!no.ok); assert.deepEqual(holding(), was);
+  LO.get(lo.id).inv[27] = null; assert(LO.use(lo.id, true).ok); assert.equal(G.invCount(giz), 1); assert.equal(G.invCount(FOOD), 27);
+});
+
+test('loadouts: hundreds of random swaps never lose, double or wrongly wear an item', () => {
+  const p = fresh(), rnd = a => a[Math.floor(Math.random() * a.length)], slots = Object.keys(p.equip), ids = Object.keys(G.ITEMS).filter(k => k !== 'coins' && !G.ITEMS[k].noted);
+  const few = [...Array.from({ length: 25 }, () => rnd(ids)), ...slots.map(k => rnd(gearOf(k))), FOOD, ARROW, rnd(gearOf('weapon', it => it.twoHanded)), ids.find(k => G.ITEMS[k].gizmo), 'courier_wisp'];
+  const shuffle = () => {
+    for (const s of G.SKILLS) p.skills[s] = G.XP_TABLE[Math.random() < 0.7 ? 99 : 10]; p.prayer = Math.random() < 0.5 ? 0 : 9;
+    for (const k of slots) { const id = rnd(few.filter(i => G.ITEMS[i].slot === k)); p.equip[k] = Math.random() < 0.6 ? id : null; }
+    if (p.equip.weapon && G.ITEMS[p.equip.weapon].twoHanded) p.equip.shield = null; p.ammoQty = p.equip.ammo ? 1 + Math.floor(Math.random() * 50) : 0;
+    p.inv.fill(null); for (let n = Math.random() * 45; n > 0; n--) { const id = rnd(few); G.invAdd(Math.random() < 0.3 && G.noteOf(id) || id, 1 + Math.floor(Math.random() * 3)); }
+    p.bank = {}; for (const id of few) if (Math.random() < 0.6) p.bank[id] = 1 + Math.floor(Math.random() * 5); p.boxes = { wood: {}, ore: {} }; if (Math.random() < 0.3) p.boxes.ore.copper_ore = 7;
+  };
+  let good = 0, bad = 0;
+  for (let n = 0; n < 800; n++) {
+    shuffle(); p.loadouts = LO.empty(); const lo = LO.add('R', FOOD); shuffle();
+    const all = ownedAll(), was = holding(), bank = Math.random() < 0.5, r = LO.use(lo.id, bank);
+    assert.deepEqual(ownedAll(), all); if (!r.ok) { bad++; assert.deepEqual(holding(), was); continue; } good++;
+    if (!bank) assert.deepEqual(plain([p.bank, p.boxes]), [was.bank, was.boxes]);
+    assert.equal(p.inv.length, 28); for (const x of p.inv) assert(!x || (x.qty > 0 && (x.qty === 1 || G.ITEMS[x.id].stack)));
+    for (const k of slots) { const id = p.equip[k]; if (id && id !== was.equip[k]) assert.equal(G.canEquip(G.ITEMS[id]), null); }
+    assert(!(p.equip.shield && p.equip.weapon && G.ITEMS[p.equip.weapon].twoHanded)); assert.equal(!p.equip.ammo, !p.ammoQty); assert(Object.values(p.bank).every(q => q > 0));
+  }
+  assert(good > 300 && bad > 5, `${good} done, ${bad} stopped`);
+});
+
+test('loadouts: ten at most, kept in saves, and old or broken saves still load', () => {
+  let p = fresh(); for (let i = 0; i < 12; i++) LO.add('L' + i, FOOD); assert.equal(LO.list().length, 10);
+  const [a, b] = LO.list(); LO.move(b.id, -1); assert.equal(LO.list()[0].id, b.id); LO.edit(a.id, 'Renamed', ARROW); LO.remove(b.id);
+  const was = plain(p.loadouts); G.save(); game.start(); assert.deepEqual(plain(G.player.loadouts), was);
+  assert(LO.add('New', FOOD).id > 10, 'ids are not used twice');
+  const d = JSON.parse(store[G.SAVE_KEY]); delete d.player.loadouts; delete d.bot.prep; store[G.SAVE_KEY] = JSON.stringify(d); game.start(); assert.equal(LO.list().length, 0);
+  d.player.loadouts = { next: 'x', list: [null, 5, { id: 2, name: '', icon: 'constructor', equip: { weapon: 'gone', head: ARROW }, inv: [{ id: 'gone', qty: 2 }, { id: FOOD, qty: 1e9 }, 7], prayers: 'x', spell: 'toString' }, { id: 2 }] };
+  store[G.SAVE_KEY] = JSON.stringify(d); game.start(); const [x] = LO.list(); assert.equal(LO.list().length, 1); assert.deepEqual(plain(x.equip), {}); assert.equal(x.inv[1].qty, 1); assert.equal(x.spell, 'auto'); assert.equal(G.player.loadouts.next, 3);
+});
+
+test('loadouts: an autopilot task loads its own at the bank first, and keeps that gear on', () => {
+  const p = fresh(), B = G.bot; max(p); p.inv.fill(null); const [w1] = gearOf('weapon', it => !it.twoHanded && !it.ranged && !it.magic && !it.tool), log = Object.keys(G.TREES)[0];
+  p.equip.weapon = w1; p.bank = { [FOOD]: 5 }; p.inv[2] = { id: FOOD, qty: 1 }; const lo = LO.add('Axe day', FOOD);
+  G.depositAll(); G.depositWorn(); for (const k of gearOf('body').slice(-3)) p.bank[k] = 1; p.bank.bronze_axe = 1; B.autoGear = true;
+  const t = { kind: 'gather', skill: 'woodcutting', target: log, full: 'bank', amount: 40, untilLvl: 0, loadout: lo.id };
+  assert(B.start(t)); assert(B.describe(t).includes('Axe day')); assert(B.prep); let seen = false;
+  for (let k = 0; k < 6000 && B.active; k++) { G.step(); if (!B.prep && !seen) { seen = true; assert.equal(G.invCount(FOOD), 1); assert.equal(p.equip.weapon, w1); } if (seen) assert.equal(p.equip.body, null); }
+  assert(seen && !B.active, B.status); assert(!p.equip.body && p.equip.weapon === w1);
+  LO.remove(lo.id); assert.equal(B.start(t), false); assert(/deleted/.test(B.status));
+});
+
+test('loadouts: a load that cannot be done stops the task with the reason; a reload carries on preparing', () => {
+  const p = fresh(), B = G.bot, giz = Object.keys(G.ITEMS).find(k => G.ITEMS[k].gizmo); for (let i = 0; i < 28; i++) p.inv[i] = { id: FOOD, qty: 1 };
+  const lo = LO.add('Full', FOOD); p.inv[0] = { id: giz, qty: 1 }; p.bank[FOOD] = 1; p.bank.bronze_axe = 1;
+  B.start({ kind: 'gather', skill: 'woodcutting', target: Object.keys(G.TREES)[0], full: 'bank', amount: 5, untilLvl: 0, loadout: lo.id });
+  G.save(); assert.equal(JSON.parse(store[G.SAVE_KEY]).bot.prep, lo.id);
+  let left = 3000; for (const n of G.offline.plan(() => left)) left -= n;   // played out while away as well
+  assert(!B.active && /can't be loaded/.test(B.status), B.status); assert.equal(G.invCount(giz), 1);
 });
 
 console.log(failed ?`${failed} failed` : 'All passed');

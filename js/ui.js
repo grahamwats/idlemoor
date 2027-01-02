@@ -643,6 +643,7 @@
       <div class="sect">Combat style</div>
       <div class="styles">${styles.map(([k, n, x]) => `<button data-style="${k}" class="${p.style === k || styles.length === 1 ? 'on' : ''}">${n}<small>${x}</small></button>`).join('')}</div>
       <label class="chk"><input type="checkbox" id="retaliate" ${p.retaliate ? 'checked' : ''}> Auto-retaliate</label>
+      ${U.loadoutPanel()}
       <div class="sect">Toolbelt <small>(${p.toolbelt.length})</small></div>
       ${p.toolbelt.length ? `<div class="belt">${p.toolbelt.slice().sort((a, b) => (G.ITEMS[a].tool > G.ITEMS[b].tool ? 1 : -1) || (G.ITEMS[a].toolTier || 1) - (G.ITEMS[b].toolTier || 1)).map(id => `<div class="bslot" data-belt="${id}" title="${esc(G.ITEMS[id].name)} (click to take out)">${iconImg(id)}</div>`).join('')}</div>` : ''}
       <button id="belt-all" class="belt-btn">🧰 Add all tools from inventory</button>
@@ -870,7 +871,7 @@
   U.renderBank = () => {
     const bank = G.player.bank, body = $('#modal-body');
     if (!body.querySelector('.bankgrid')) {   // build the frame once per opening, so the search box keeps focus
-      body.innerHTML = `<div class="bankbar"><span>Withdraw / deposit:</span>${[1, 5, 10, 'All'].map(q => `<button data-q="${q}">${q}</button>`).join('')}
+      body.innerHTML = `<div class="loadstrip"></div><div class="bankbar"><span>Withdraw / deposit:</span>${[1, 5, 10, 'All'].map(q => `<button data-q="${q}">${q}</button>`).join('')}
           <span class="bk-as">as <button data-note="0" title="Withdraw the items themselves">Item</button><button data-note="1" title="Withdraw as a banknote: any amount stacks in one inventory slot. Deposit it to get the items back.">📄 Note</button></span><span class="sp"></span>
           <button id="dep-coins">Deposit coins</button><button id="dep-inv">Deposit inventory</button><button id="dep-gear">Deposit worn items</button></div>
         <div class="banktabs"></div>
@@ -1197,6 +1198,8 @@
           <label id="a-lvl-row">or at level<span class="ain"><input type="number" id="a-lvl" min="0" max="99" value="0"></span></label>
         </div>
         <div class="anote">0 means no limit</div>
+        <div class="field ldpick"><label for="a-load">Loadout</label><select id="a-load"></select></div>
+        <div class="hint ldpick-note">Goes to a bank and loads it once, before the task starts. Its gear stays on. Later bank trips pack what the task needs.</div>
         <div class="abtns"><button id="a-start" class="go">▶ Start now</button><button id="a-add">＋ Add to queue</button></div>
       </div>
       <div class="acard">
@@ -1393,6 +1396,7 @@
     const t = U.readTaskBase(); if (!t) return t;
     t.amount = Math.max(0, Math.floor(+$('#a-amt').value || 0));
     t.untilLvl = t.kind === 'combat' || t.kind === 'quest' ? 0 : Math.max(0, Math.min(99, Math.floor(+$('#a-lvl').value || 0)));
+    if (+$('#a-load').value) t.loadout = +$('#a-load').value;
     return t;
   };
   U.readTaskBase = () => {
